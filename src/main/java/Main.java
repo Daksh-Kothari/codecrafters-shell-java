@@ -27,7 +27,7 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
 
         Set<String> builtins = new HashSet<>(
-                Arrays.asList("echo", "exit", "type")
+                Arrays.asList("echo", "exit", "type", "pwd")
         );
 
         while (true) {
@@ -43,6 +43,11 @@ public class Main {
 
             if (command.equals("echo")) {
                 System.out.println(parts.length > 1 ? parts[1] : "");
+                continue;
+            }
+
+            if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
                 continue;
             }
 
@@ -70,18 +75,16 @@ public class Main {
             if (executable != null) {
                 try {
                     String[] commandArgs = input.split(" ");
+                    commandArgs[0] = executable.getAbsolutePath();
 
-                    ProcessBuilder processBuilder =
-                            new ProcessBuilder(commandArgs);
-
+                    ProcessBuilder processBuilder = new ProcessBuilder(commandArgs);
                     processBuilder.redirectErrorStream(true);
 
                     Process process = processBuilder.start();
 
-                    BufferedReader reader =
-                            new BufferedReader(
-                                    new InputStreamReader(
-                                            process.getInputStream()));
+                    BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(process.getInputStream())
+                    );
 
                     String line;
                     while ((line = reader.readLine()) != null) {
