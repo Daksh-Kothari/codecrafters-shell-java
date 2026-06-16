@@ -26,7 +26,12 @@ public class Main {
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
-        File currentDirectory = new File(System.getProperty("user.dir"));
+        File currentDirectory;
+        try {
+            currentDirectory = new File(System.getProperty("user.dir")).getCanonicalFile();
+        } catch (Exception e) {
+            currentDirectory = new File(System.getProperty("user.dir"));
+        }
 
         Set<String> builtins = new HashSet<>(
                 Arrays.asList("echo", "exit", "type", "pwd", "cd")
@@ -56,15 +61,29 @@ public class Main {
                 continue;
             }
 
-            // cd builtin (absolute paths)
+            // cd builtin
             if (command.equals("cd")) {
                 String target = parts.length > 1 ? parts[1] : "";
 
-                File newDirectory = new File(target);
+                try {
+                    File newDirectory;
 
-                if (newDirectory.exists() && newDirectory.isDirectory()) {
-                    currentDirectory = newDirectory;
-                } else {
+                    if (target.startsWith("/")) {
+                        // Absolute path
+                        newDirectory = new File(target);
+                    } else {
+                        // Relative path
+                        newDirectory = new File(currentDirectory, target);
+                    }
+
+                    newDirectory = newDirectory.getCanonicalFile();
+
+                    if (newDirectory.exists() && newDirectory.isDirectory()) {
+                        currentDirectory = newDirectory;
+                    } else {
+                        System.out.println("cd: " + target + ": No such file or directory");
+                    }
+                } catch (Exception e) {
                     System.out.println("cd: " + target + ": No such file or directory");
                 }
 
@@ -91,7 +110,7 @@ public class Main {
                 continue;
             }
 
-            // external program
+            // External program
             File executable = findExecutable(command);
 
             if (executable != null) {
