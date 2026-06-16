@@ -1,9 +1,28 @@
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
+
 public class Main {
+
+    private static File findExecutable(String command) {
+        String pathEnv = System.getenv("PATH");
+        String[] directories = pathEnv.split(File.pathSeparator);
+
+        for (String dir : directories) {
+            File file = new File(dir, command);
+
+            if (file.exists() && file.canExecute()) {
+                return file;
+            }
+        }
+
+        return null;
+    }
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
@@ -35,29 +54,47 @@ public class Main {
                     continue;
                 }
 
-                String pathEnv = System.getenv("PATH");
-                String[] directories = pathEnv.split(File.pathSeparator);
+                File executable = findExecutable(arg);
 
-                boolean found = false;
-
-                for (String dir : directories) {
-                    File file = new File(dir, arg);
-
-                    if (file.exists() && file.canExecute()) {
-                        System.out.println(arg + " is " + file.getAbsolutePath());
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (!found) {
+                if (executable != null) {
+                    System.out.println(arg + " is " + executable.getAbsolutePath());
+                } else {
                     System.out.println(arg + ": not found");
                 }
 
                 continue;
             }
 
-            System.out.println(input + ": command not found");
+            File executable = findExecutable(command);
+
+            if (executable != null) {
+                try {
+                    String[] commandArgs = input.split(" ");
+
+                    ProcessBuilder processBuilder =
+                            new ProcessBuilder(commandArgs);
+
+                    processBuilder.redirectErrorStream(true);
+
+                    Process process = processBuilder.start();
+
+                    BufferedReader reader =
+                            new BufferedReader(
+                                    new InputStreamReader(
+                                            process.getInputStream()));
+
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        System.out.println(line);
+                    }
+
+                    process.waitFor();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            } else {
+                System.out.println(input + ": command not found");
+            }
         }
 
         scanner.close();
