@@ -20,6 +20,17 @@ public class Main {
                 continue;
             }
 
+            if (command.equals("type")) {
+                String arg = parts.length > 1 ? parts[1] : "";
+
+                if (arg.equals("echo") || arg.equals("exit") || arg.equals("type")) {
+                    System.out.println(arg + " is a shell builtin");
+                } else {
+                    System.out.println(arg + ": not found");
+                }
+                continue;
+            }
+
             System.out.println(input + ": command not found");
         }
 
