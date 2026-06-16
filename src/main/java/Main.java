@@ -68,7 +68,9 @@ public class Main {
                 try {
                     File newDirectory;
 
-                    if (target.startsWith("/")) {
+                    if (target.equals("~")) {
+                        newDirectory = new File(System.getenv("HOME"));
+                    } else if (target.startsWith("/")) {
                         // Absolute path
                         newDirectory = new File(target);
                     } else {
@@ -110,16 +112,14 @@ public class Main {
                 continue;
             }
 
-            // External program
+            // external program
             File executable = findExecutable(command);
 
             if (executable != null) {
                 try {
                     String[] commandArgs = input.split(" ");
 
-                    ProcessBuilder processBuilder =
-                            new ProcessBuilder(commandArgs);
-
+                    ProcessBuilder processBuilder = new ProcessBuilder(commandArgs);
                     processBuilder.directory(currentDirectory);
                     processBuilder.redirectErrorStream(true);
 
