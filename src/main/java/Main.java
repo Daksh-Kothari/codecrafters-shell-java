@@ -37,20 +37,24 @@ public class Main {
             String[] parts = input.split(" ", 2);
             String command = parts[0];
 
+            // exit builtin
             if (command.equals("exit")) {
                 break;
             }
 
+            // echo builtin
             if (command.equals("echo")) {
                 System.out.println(parts.length > 1 ? parts[1] : "");
                 continue;
             }
 
+            // pwd builtin
             if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
                 continue;
             }
 
+            // type builtin
             if (command.equals("type")) {
                 String arg = parts.length > 1 ? parts[1] : "";
 
@@ -70,14 +74,16 @@ public class Main {
                 continue;
             }
 
+            // external program
             File executable = findExecutable(command);
 
             if (executable != null) {
                 try {
                     String[] commandArgs = input.split(" ");
-                    commandArgs[0] = executable.getAbsolutePath();
 
-                    ProcessBuilder processBuilder = new ProcessBuilder(commandArgs);
+                    ProcessBuilder processBuilder =
+                            new ProcessBuilder(commandArgs);
+
                     processBuilder.redirectErrorStream(true);
 
                     Process process = processBuilder.start();
@@ -92,6 +98,7 @@ public class Main {
                     }
 
                     process.waitFor();
+
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
