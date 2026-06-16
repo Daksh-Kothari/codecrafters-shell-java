@@ -8,12 +8,15 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine();
 
-            if (input.equals("exit 0")) {
+            String[] parts = input.split(" ", 2);
+            String command = parts[0];
+
+            if (command.equals("exit")) {
                 break;
             }
 
-            if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
+            if (command.equals("echo")) {
+                System.out.println(parts.length > 1 ? parts[1] : "");
                 continue;
             }
 
