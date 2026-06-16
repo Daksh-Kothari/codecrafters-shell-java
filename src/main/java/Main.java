@@ -26,8 +26,10 @@ public class Main {
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
+        File currentDirectory = new File(System.getProperty("user.dir"));
+
         Set<String> builtins = new HashSet<>(
-                Arrays.asList("echo", "exit", "type", "pwd")
+                Arrays.asList("echo", "exit", "type", "pwd", "cd")
         );
 
         while (true) {
@@ -50,7 +52,22 @@ public class Main {
 
             // pwd builtin
             if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory.getAbsolutePath());
+                continue;
+            }
+
+            // cd builtin (absolute paths)
+            if (command.equals("cd")) {
+                String target = parts.length > 1 ? parts[1] : "";
+
+                File newDirectory = new File(target);
+
+                if (newDirectory.exists() && newDirectory.isDirectory()) {
+                    currentDirectory = newDirectory;
+                } else {
+                    System.out.println("cd: " + target + ": No such file or directory");
+                }
+
                 continue;
             }
 
@@ -84,6 +101,7 @@ public class Main {
                     ProcessBuilder processBuilder =
                             new ProcessBuilder(commandArgs);
 
+                    processBuilder.directory(currentDirectory);
                     processBuilder.redirectErrorStream(true);
 
                     Process process = processBuilder.start();
