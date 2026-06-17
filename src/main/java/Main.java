@@ -46,7 +46,6 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(tokens);
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
-            // stdout
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -55,7 +54,6 @@ public class Main {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // stderr
             if (stderrFile != null) {
                 File f = new File(stderrFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -74,7 +72,7 @@ public class Main {
     }
 
     // =========================================================
-    // FIXED TOKENIZER (GU3 COMPLIANT)
+    // FIXED TOKENIZER (GU3 correct behavior)
     // =========================================================
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
@@ -98,24 +96,26 @@ public class Main {
                 continue;
             }
 
-            // ---------------- escape handling (inside double quotes) ----------------
+            // ---------------- escape inside double quotes ----------------
             if (inDouble && c == '\\') {
-    if (i + 1 < line.length()) {
-        char next = line.charAt(i + 1);
+                i++; // consume backslash
 
-        // Only these are special escapes in double quotes
-        if (next == '"' || next == '\\' || next == '$' || next == '`') {
-            cur.append(next);   // escape interpreted
-        } else {
-            cur.append(next);   // backslash is ignored, next char kept
-        }
+                if (i >= line.length()) break;
 
-        i++; // ALWAYS consume next char
-    }
-    continue;
-}
+                char next = line.charAt(i);
 
-            // ---------------- whitespace splitting ----------------
+                // Only these are escaped in double quotes
+                if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                    cur.append(next);
+                } else {
+                    // backslash is ignored, only next char kept
+                    cur.append(next);
+                }
+
+                continue;
+            }
+
+            // ---------------- whitespace split ----------------
             if (!inSingle && !inDouble && Character.isWhitespace(c)) {
                 if (cur.length() > 0) {
                     tokens.add(cur.toString());
