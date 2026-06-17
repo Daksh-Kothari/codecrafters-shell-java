@@ -81,7 +81,28 @@ if ("type".equals(command.get(0))) {
             || "cd".equals(target)) {
 
         System.out.println(target + " is a shell builtin");
-    } else {
+        continue;
+    }
+
+    String pathEnv = System.getenv("PATH");
+
+    if (pathEnv != null) {
+        String[] paths = pathEnv.split(File.pathSeparator);
+
+        for (String path : paths) {
+            File file = new File(path, target);
+
+            if (file.exists() && file.canExecute()) {
+                System.out.println(
+                        target + " is " + file.getAbsolutePath()
+                );
+                target = null;
+                break;
+            }
+        }
+    }
+
+    if (target != null) {
         System.out.println(target + ": not found");
     }
 
