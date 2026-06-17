@@ -9,7 +9,7 @@ public class Main {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
-            // prompt
+            // Prompt (required by tester)
             System.out.print("$ ");
             System.out.flush();
 
@@ -22,7 +22,9 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
-            // ---- handle stderr redirection (2>) ----
+            // -----------------------
+            // Handle stderr: 2>
+            // -----------------------
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
@@ -30,15 +32,25 @@ public class Main {
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ---- handle stdout redirection (>) ----
-            if (line.contains(">")) {
+            // -----------------------
+            // Handle stdout: 1> or >
+            // IMPORTANT: check 1> first
+            // -----------------------
+            if (line.contains("1>")) {
+                String[] parts = line.split("1>", 2);
+                line = parts[0].trim();
+
+                stdoutFile = parts[1].trim().split("\\s+")[0];
+            } else if (line.contains(">")) {
                 String[] parts = line.split(">", 2);
                 line = parts[0].trim();
 
                 stdoutFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // tokenize command
+            // -----------------------
+            // Tokenize command safely
+            // -----------------------
             List<String> tokens = new ArrayList<>();
             for (String t : line.split("\\s+")) {
                 if (!t.isEmpty()) tokens.add(t);
@@ -51,7 +63,9 @@ public class Main {
             // stdin from terminal
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
+            // -----------------------
             // stdout handling
+            // -----------------------
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
                 if (f.getParentFile() != null) {
@@ -62,7 +76,9 @@ public class Main {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
+            // -----------------------
             // stderr handling
+            // -----------------------
             if (stderrFile != null) {
                 File f = new File(stderrFile);
                 if (f.getParentFile() != null) {
@@ -73,11 +89,11 @@ public class Main {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
+            // Execute safely
             try {
                 Process p = pb.start();
                 p.waitFor();
             } catch (Exception e) {
-                // ensure shell doesn't crash
                 System.out.println(e.getMessage());
             }
         }
