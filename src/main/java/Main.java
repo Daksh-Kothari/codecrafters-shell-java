@@ -28,17 +28,28 @@ public class Main {
 
             List<String> tokens = parseCommand(input);
 
+            String stdoutFile = null;
             String stderrFile = null;
             List<String> command = new ArrayList<>();
 
             for (int i = 0; i < tokens.size(); i++) {
-                if ("2>".equals(tokens.get(i))) {
+                String token = tokens.get(i);
+
+                if (">".equals(token) || "1>".equals(token)) {
+                    if (i + 1 < tokens.size()) {
+                        stdoutFile = tokens.get(i + 1);
+                    }
+                    break;
+                }
+
+                if ("2>".equals(token)) {
                     if (i + 1 < tokens.size()) {
                         stderrFile = tokens.get(i + 1);
                     }
                     break;
                 }
-                command.add(tokens.get(i));
+
+                command.add(token);
             }
 
             if (command.isEmpty()) {
@@ -51,6 +62,17 @@ public class Main {
 
             try {
                 ProcessBuilder pb = new ProcessBuilder(command);
+
+                if (stdoutFile != null) {
+                    File outFile = new File(stdoutFile);
+
+                    File parent = outFile.getParentFile();
+                    if (parent != null) {
+                        parent.mkdirs();
+                    }
+
+                    pb.redirectOutput(outFile);
+                }
 
                 if (stderrFile != null) {
                     File errorFile = new File(stderrFile);
@@ -65,14 +87,16 @@ public class Main {
 
                 Process process = pb.start();
 
-                try (BufferedReader stdout =
-                             new BufferedReader(
-                                     new InputStreamReader(
-                                             process.getInputStream()))) {
+                if (stdoutFile == null) {
+                    try (BufferedReader stdout =
+                                 new BufferedReader(
+                                         new InputStreamReader(
+                                                 process.getInputStream()))) {
 
-                    String line;
-                    while ((line = stdout.readLine()) != null) {
-                        System.out.println(line);
+                        String line;
+                        while ((line = stdout.readLine()) != null) {
+                            System.out.println(line);
+                        }
                     }
                 }
 
@@ -154,6 +178,28 @@ public class Main {
             if (c == '\\' && i + 1 < input.length()) {
                 current.append(input.charAt(i + 1));
                 i++;
+                continue;
+            }
+
+            if (c == '>') {
+
+                if (current.length() > 0) {
+                    String prev = current.toString();
+
+                    if ("1".equals(prev)) {
+                        tokens.add("1>");
+                    } else if ("2".equals(prev)) {
+                        tokens.add("2>");
+                    } else {
+                        tokens.add(prev);
+                        tokens.add(">");
+                    }
+
+                    current.setLength(0);
+                } else {
+                    tokens.add(">");
+                }
+
                 continue;
             }
 
