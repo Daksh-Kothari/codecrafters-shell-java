@@ -61,6 +61,32 @@ public class Main {
             if ("exit".equals(command.get(0))) {
                 break;
             }
+            if ("pwd".equals(command.get(0))) {
+    System.out.println(currentDirectory);
+    continue;
+}
+
+if ("type".equals(command.get(0))) {
+
+    if (command.size() < 2) {
+        continue;
+    }
+
+    String target = command.get(1);
+
+    if ("echo".equals(target)
+            || "exit".equals(target)
+            || "type".equals(target)
+            || "pwd".equals(target)
+            || "cd".equals(target)) {
+
+        System.out.println(target + " is a shell builtin");
+    } else {
+        System.out.println(target + ": not found");
+    }
+
+    continue;
+}
 
             if ("cd".equals(command.get(0))) {
 
