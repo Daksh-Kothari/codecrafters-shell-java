@@ -19,6 +19,7 @@ public class Main {
                 new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
+
             System.out.print("$ ");
             System.out.flush();
 
@@ -67,6 +68,7 @@ public class Main {
                         System.out.println(
                                 "cd: " + target + ": No such file or directory");
                     }
+
                 } catch (Exception e) {
                     System.out.println(
                             "cd: " + target + ": No such file or directory");
@@ -85,7 +87,6 @@ public class Main {
                     writeOutput(target + " is a shell builtin", parsed.outputFile);
                 } else {
                     String path = findExecutable(target);
-
                     if (path != null) {
                         writeOutput(target + " is " + path, parsed.outputFile);
                     } else {
@@ -114,7 +115,9 @@ public class Main {
         }
     }
 
-    // ================= REDIRECTION =================
+    // =====================================================
+    // REDIRECTION
+    // =====================================================
 
     static class Command {
         List<String> args;
@@ -150,11 +153,18 @@ public class Main {
                 fw.write(text);
             } catch (IOException ignored) {}
         } else {
-            System.out.println(text);
+            System.out.print(text);
+
+            // ✅ CRITICAL FIX: ensure clean separation from prompt
+            if (!text.endsWith("\n")) {
+                System.out.print("\n");
+            }
         }
     }
 
-    // ================= EXTERNAL COMMANDS =================
+    // =====================================================
+    // EXTERNAL COMMAND EXECUTION
+    // =====================================================
 
     private static void runExternal(List<String> tokens, String outputFile) {
         try {
@@ -162,12 +172,8 @@ public class Main {
             String exec = findExecutable(cmd);
 
             if (exec == null) {
-                String msg = cmd + ": command not found";
-
-                if (outputFile != null) {
-                    writeFile(outputFile, "");
-                } else {
-                    System.out.println(msg);
+                if (outputFile == null) {
+                    System.out.println(cmd + ": command not found");
                 }
                 return;
             }
@@ -195,20 +201,22 @@ public class Main {
                 out.write(buf, 0, n);
             }
 
-            // stderr ALWAYS to terminal
             while ((n = err.read(buf)) != -1) {
                 System.out.write(buf, 0, n);
             }
 
             process.waitFor();
 
-            String output = out.toString();
+            String output = out.toString().trim(); // ✅ IMPORTANT FIX
 
             if (outputFile != null) {
                 writeFile(outputFile, output);
             } else {
-                if (!output.isEmpty()) {
-                    System.out.print(output);
+                System.out.print(output);
+
+                // ✅ CRITICAL FIX: prevents "$" joining output
+                if (!output.isEmpty() && !output.endsWith("\n")) {
+                    System.out.print("\n");
                 }
             }
 
@@ -223,7 +231,9 @@ public class Main {
         } catch (IOException ignored) {}
     }
 
-    // ================= PATH =================
+    // =====================================================
+    // PATH RESOLUTION
+    // =====================================================
 
     private static String findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
@@ -248,7 +258,9 @@ public class Main {
                 || cmd.equals("type");
     }
 
-    // ================= TOKENIZER =================
+    // =====================================================
+    // TOKENIZER
+    // =====================================================
 
     private static List<String> tokenize(String input) {
         List<String> result = new ArrayList<>();
