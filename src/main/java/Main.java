@@ -11,6 +11,9 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        String stdoutFile = null;
+String stderrFile = null;
+boolean appendStdout = false;
 
         String currentDirectory = System.getProperty("user.dir");
 
@@ -38,11 +41,20 @@ public class Main {
                 String token = tokens.get(i);
 
                 if (">".equals(token) || "1>".equals(token)) {
-                    if (i + 1 < tokens.size()) {
-                        stdoutFile = tokens.get(i + 1);
-                    }
-                    break;
-                }
+    if (i + 1 < tokens.size()) {
+        stdoutFile = tokens.get(i + 1);
+        appendStdout = false;
+    }
+    break;
+}
+
+if (">>".equals(token) || "1>>".equals(token)) {
+    if (i + 1 < tokens.size()) {
+        stdoutFile = tokens.get(i + 1);
+        appendStdout = true;
+    }
+    break;
+}
 
                 if ("2>".equals(token)) {
                     if (i + 1 < tokens.size()) {
@@ -148,7 +160,11 @@ if ("type".equals(command.get(0))) {
                         parent.mkdirs();
                     }
 
-                    pb.redirectOutput(outFile);
+                    if (appendStdout) {
+    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
+} else {
+    pb.redirectOutput(outFile);
+}
                 }
 
                 if (stderrFile != null) {
