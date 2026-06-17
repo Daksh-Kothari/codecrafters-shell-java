@@ -35,17 +35,32 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
+            // Backslash escaping outside quotes
+            if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                if (i + 1 < input.length()) {
+                    current.append(input.charAt(i + 1));
+                    i++;
+                }
+                continue;
+            }
+
+            // Single quotes
             if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 continue;
             }
 
+            // Double quotes
             if (c == '"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
                 continue;
             }
 
-            if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
+            // Argument separator
+            if (Character.isWhitespace(c)
+                    && !inSingleQuotes
+                    && !inDoubleQuotes) {
+
                 if (current.length() > 0) {
                     args.add(current.toString());
                     current.setLength(0);
@@ -67,7 +82,9 @@ public class Main {
 
         File currentDirectory;
         try {
-            currentDirectory = new File(System.getProperty("user.dir")).getCanonicalFile();
+            currentDirectory =
+                    new File(System.getProperty("user.dir"))
+                            .getCanonicalFile();
         } catch (Exception e) {
             currentDirectory = new File(System.getProperty("user.dir"));
         }
@@ -132,10 +149,14 @@ public class Main {
                     if (newDirectory.exists() && newDirectory.isDirectory()) {
                         currentDirectory = newDirectory;
                     } else {
-                        System.out.println("cd: " + target + ": No such file or directory");
+                        System.out.println(
+                                "cd: " + target + ": No such file or directory"
+                        );
                     }
                 } catch (Exception e) {
-                    System.out.println("cd: " + target + ": No such file or directory");
+                    System.out.println(
+                            "cd: " + target + ": No such file or directory"
+                    );
                 }
 
                 continue;
@@ -151,7 +172,9 @@ public class Main {
                     File executable = findExecutable(arg);
 
                     if (executable != null) {
-                        System.out.println(arg + " is " + executable.getAbsolutePath());
+                        System.out.println(
+                                arg + " is " + executable.getAbsolutePath()
+                        );
                     } else {
                         System.out.println(arg + ": not found");
                     }
@@ -165,16 +188,20 @@ public class Main {
 
             if (executable != null) {
                 try {
-                    ProcessBuilder processBuilder = new ProcessBuilder(parsed);
+                    ProcessBuilder processBuilder =
+                            new ProcessBuilder(parsed);
 
                     processBuilder.directory(currentDirectory);
                     processBuilder.redirectErrorStream(true);
 
                     Process process = processBuilder.start();
 
-                    BufferedReader reader = new BufferedReader(
-                            new InputStreamReader(process.getInputStream())
-                    );
+                    BufferedReader reader =
+                            new BufferedReader(
+                                    new InputStreamReader(
+                                            process.getInputStream()
+                                    )
+                            );
 
                     String line;
                     while ((line = reader.readLine()) != null) {
