@@ -128,7 +128,9 @@ if ("type".equals(command.get(0))) {
 
     continue;
 }
-
+if ("jobs".equals(command.get(0))) {
+    continue;
+}
             if ("cd".equals(command.get(0))) {
 
                 String target;
