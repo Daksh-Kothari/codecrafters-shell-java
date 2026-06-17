@@ -33,8 +33,6 @@ boolean appendStdout = false;
 
             List<String> tokens = parseCommand(input);
 
-            String stdoutFile = null;
-            String stderrFile = null;
             List<String> command = new ArrayList<>();
 
             for (int i = 0; i < tokens.size(); i++) {
@@ -300,25 +298,31 @@ if ("type".equals(command.get(0))) {
 
             if (c == '>') {
 
-                if (current.length() > 0) {
-                    String prev = current.toString();
+    boolean append = (i + 1 < input.length() && input.charAt(i + 1) == '>');
 
-                    if ("1".equals(prev)) {
-                        tokens.add("1>");
-                    } else if ("2".equals(prev)) {
-                        tokens.add("2>");
-                    } else {
-                        tokens.add(prev);
-                        tokens.add(">");
-                    }
+    if (current.length() > 0) {
+        String prev = current.toString();
 
-                    current.setLength(0);
-                } else {
-                    tokens.add(">");
-                }
+        if ("1".equals(prev)) {
+            tokens.add(append ? "1>>" : "1>");
+        } else if ("2".equals(prev)) {
+            tokens.add(append ? "2>>" : "2>");
+        } else {
+            tokens.add(prev);
+            tokens.add(append ? ">>" : ">");
+        }
 
-                continue;
-            }
+        current.setLength(0);
+    } else {
+        tokens.add(append ? ">>" : ">");
+    }
+
+    if (append) {
+        i++; // skip second >
+    }
+
+    continue;
+}
 
             if (Character.isWhitespace(c)) {
                 if (current.length() > 0) {
