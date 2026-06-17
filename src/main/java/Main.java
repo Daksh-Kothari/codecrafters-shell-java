@@ -27,7 +27,6 @@ public class Main {
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
-
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
@@ -35,16 +34,13 @@ public class Main {
             if (line.contains("1>")) {
                 String[] parts = line.split("1>", 2);
                 line = parts[0].trim();
-
                 stdoutFile = parts[1].trim().split("\\s+")[0];
             } else if (line.contains(">")) {
                 String[] parts = line.split(">", 2);
                 line = parts[0].trim();
-
                 stdoutFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ---------------- tokenize with quoting rules ----------------
             List<String> tokens = tokenize(line);
 
             if (tokens.isEmpty()) continue;
@@ -79,9 +75,9 @@ public class Main {
         }
     }
 
-    // ------------------------------------------------------------
-    // FINAL QUOTING-AWARE TOKENIZER (GU3 FIX INCLUDED)
-    // ------------------------------------------------------------
+    // ============================================================
+    // FINAL TOKENIZER (FIXES GU3 BACKSLASH BUG)
+    // ============================================================
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
@@ -104,12 +100,12 @@ public class Main {
                 continue;
             }
 
-            // ---------------- escape rules in double quotes ----------------
+            // ---------------- backslash inside double quotes ----------------
             if (inDouble && c == '\\') {
                 if (i + 1 < line.length()) {
                     char next = line.charAt(i + 1);
 
-                    // only these are escaped in double quotes
+                    // Only these are escaped in double quotes
                     if (next == '"' || next == '\\' || next == '$' || next == '`') {
                         cur.append(next);
                         i++; // consume next char
@@ -119,13 +115,13 @@ public class Main {
                         cur.append(next);
                         i++;
                     }
-                } else {
-                    cur.append('\\');
                 }
+                // IMPORTANT FIX:
+                // trailing '\' is ignored (DO NOT append anything)
                 continue;
             }
 
-            // ---------------- split on whitespace ----------------
+            // ---------------- whitespace split ----------------
             if (!inSingle && !inDouble && Character.isWhitespace(c)) {
                 if (cur.length() > 0) {
                     tokens.add(cur.toString());
