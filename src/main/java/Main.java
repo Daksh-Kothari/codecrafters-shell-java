@@ -80,6 +80,34 @@ public class Main {
                 continue;
             }
 
+            // type
+            if ("type".equals(command)) {
+                if (tokens.size() < 2) {
+                    continue;
+                }
+
+                String target = tokens.get(1);
+
+                if (target.equals("echo")
+                        || target.equals("exit")
+                        || target.equals("type")
+                        || target.equals("pwd")
+                        || target.equals("cd")) {
+
+                    System.out.println(target + " is a shell builtin");
+                } else {
+                    String executable = findExecutable(target);
+
+                    if (executable != null) {
+                        System.out.println(target + " is " + executable);
+                    } else {
+                        System.out.println(target + ": not found");
+                    }
+                }
+
+                continue;
+            }
+
             // echo
             if ("echo".equals(command)) {
                 for (int i = 1; i < tokens.size(); i++) {
@@ -88,6 +116,7 @@ public class Main {
                     }
                     System.out.print(tokens.get(i));
                 }
+
                 System.out.println();
                 continue;
             }
@@ -96,9 +125,43 @@ public class Main {
         }
     }
 
+    private static String findExecutable(String command) {
+        String pathEnv = System.getenv("PATH");
+
+        if (pathEnv == null) {
+            return null;
+        }
+
+        String[] paths = pathEnv.split(File.pathSeparator);
+
+        for (String path : paths) {
+            File file = new File(path, command);
+
+            if (file.exists() && file.canExecute()) {
+                return file.getAbsolutePath();
+            }
+        }
+
+        return null;
+    }
+
     private static void runExternal(List<String> tokens) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(tokens);
+            String executable = findExecutable(tokens.get(0));
+
+            if (executable == null) {
+                System.out.println(tokens.get(0) + ": command not found");
+                return;
+            }
+
+            List<String> command = new ArrayList<>();
+            command.add(executable);
+
+            for (int i = 1; i < tokens.size(); i++) {
+                command.add(tokens.get(i));
+            }
+
+            ProcessBuilder pb = new ProcessBuilder(command);
 
             pb.directory(currentDirectory);
             pb.redirectErrorStream(true);
@@ -118,7 +181,8 @@ public class Main {
 
             process.waitFor();
 
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.out.println(tokens.get(0) + ": command not found");
         }
     }
 
