@@ -22,14 +22,14 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
-            // ---------------- stderr redirection ----------------
+            // ---------------- stderr (2>) ----------------
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ---------------- stdout redirection ----------------
+            // ---------------- stdout (1> or >) ----------------
             if (line.contains("1>")) {
                 String[] parts = line.split("1>", 2);
                 line = parts[0].trim();
@@ -46,7 +46,6 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(tokens);
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
-            // stdout
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -55,7 +54,6 @@ public class Main {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // stderr
             if (stderrFile != null) {
                 File f = new File(stderrFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -74,7 +72,7 @@ public class Main {
     }
 
     // =========================================================
-    // FINAL TOKENIZER (GU3 CORRECT)
+    // FINAL TOKENIZER (GU3 CORRECT + STABLE)
     // =========================================================
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
@@ -98,29 +96,20 @@ public class Main {
                 continue;
             }
 
-            // ---------------- double quote escaping ----------------
+            // ---------------- BACKSLASH INSIDE DOUBLE QUOTES ----------------
             if (inDouble && c == '\\') {
-                if (i + 1 >= line.length()) {
-                    // trailing backslash → ignore
-                    continue;
-                }
+                if (i + 1 < line.length()) {
+                    char next = line.charAt(i + 1);
 
-                char next = line.charAt(i + 1);
-
-                switch (next) {
-                    case '"':
-                    case '\\':
-                    case '$':
-                    case '`':
+                    // only 4 valid escapes
+                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
                         cur.append(next);
-                        i++; // consume escaped char
-                        break;
-
-                    default:
+                        i++;
+                    } else {
                         cur.append('\\');
                         cur.append(next);
                         i++;
-                        break;
+                    }
                 }
                 continue;
             }
