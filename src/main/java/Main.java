@@ -17,6 +17,7 @@ public class Main {
         while (true) {
             String stdoutFile = null;
     String stderrFile = null;
+    boolean appendStderr = false;
     boolean appendStdout = false;
             System.out.print("$ ");
             System.out.flush();
@@ -54,13 +55,21 @@ if (">>".equals(token) || "1>>".equals(token)) {
     break;
 }
 
-                if ("2>".equals(token)) {
-                    if (i + 1 < tokens.size()) {
-                        stderrFile = tokens.get(i + 1);
-                    }
-                    break;
-                }
+if ("2>".equals(token)) {
+    if (i + 1 < tokens.size()) {
+        stderrFile = tokens.get(i + 1);
+        appendStderr = false;
+    }
+    break;
+}
 
+if ("2>>".equals(token)) {
+    if (i + 1 < tokens.size()) {
+        stderrFile = tokens.get(i + 1);
+        appendStderr = true;
+    }
+    break;
+}
                 command.add(token);
             }
 
@@ -173,7 +182,13 @@ if ("type".equals(command.get(0))) {
                         parent.mkdirs();
                     }
 
-                    pb.redirectError(errorFile);
+                    if (appendStderr) {
+    pb.redirectError(
+        ProcessBuilder.Redirect.appendTo(errorFile)
+    );
+} else {
+    pb.redirectError(errorFile);
+}
                 }
 
                 Process process = pb.start();
@@ -227,9 +242,12 @@ if ("type".equals(command.get(0))) {
                         parent.mkdirs();
                     }
 
-                    try (PrintWriter writer = new PrintWriter(errorFile)) {
-                        writer.println(command.get(0) + ": command not found");
-                    }
+                    try (PrintWriter writer =
+         new PrintWriter(
+             new java.io.FileWriter(errorFile, appendStderr))) {
+
+    writer.println(command.get(0) + ": command not found");
+}
                 } else {
                     System.out.println(command.get(0) + ": command not found");
                 }
