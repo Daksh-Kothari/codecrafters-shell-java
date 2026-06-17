@@ -28,8 +28,8 @@ public class Main {
             List<String> tokens = tokenize(line);
             if (tokens.isEmpty()) continue;
 
-            Command cmd = parseRedirection(tokens);
-            List<String> argsList = cmd.args;
+            Command parsed = parseRedirection(tokens);
+            List<String> argsList = parsed.args;
 
             if (argsList.isEmpty()) continue;
 
@@ -42,7 +42,7 @@ public class Main {
 
             // ---------------- PWD ----------------
             if ("pwd".equals(command)) {
-                writeOutput(currentDirectory.getAbsolutePath(), cmd.outputFile);
+                writeOutput(currentDirectory.getAbsolutePath(), parsed.outputFile);
                 continue;
             }
 
@@ -82,15 +82,17 @@ public class Main {
                 String target = argsList.get(1);
 
                 if (isBuiltin(target)) {
-                    writeOutput(target + " is a shell builtin", cmd.outputFile);
+                    writeOutput(target + " is a shell builtin", parsed.outputFile);
                 } else {
                     String path = findExecutable(target);
+
                     if (path != null) {
-                        writeOutput(target + " is " + path, cmd.outputFile);
+                        writeOutput(target + " is " + path, parsed.outputFile);
                     } else {
-                        writeOutput(target + ": not found", cmd.outputFile);
+                        writeOutput(target + ": not found", parsed.outputFile);
                     }
                 }
+
                 continue;
             }
 
@@ -103,12 +105,12 @@ public class Main {
                     sb.append(argsList.get(i));
                 }
 
-                writeOutput(sb.toString(), cmd.outputFile);
+                writeOutput(sb.toString(), parsed.outputFile);
                 continue;
             }
 
             // ---------------- EXTERNAL ----------------
-            runExternal(argsList, cmd.outputFile);
+            runExternal(argsList, parsed.outputFile);
         }
     }
 
@@ -133,7 +135,7 @@ public class Main {
 
             if ((t.equals(">") || t.equals("1>")) && i + 1 < tokens.size()) {
                 outputFile = tokens.get(i + 1);
-                i++; // skip filename
+                i++;
             } else {
                 cmd.add(t);
             }
@@ -152,7 +154,7 @@ public class Main {
         }
     }
 
-    // ================= EXTERNAL =================
+    // ================= EXTERNAL COMMANDS =================
 
     private static void runExternal(List<String> tokens, String outputFile) {
         try {
@@ -160,12 +162,18 @@ public class Main {
             String exec = findExecutable(cmd);
 
             if (exec == null) {
-                System.out.println(cmd + ": command not found");
+                String msg = cmd + ": command not found";
+
+                if (outputFile != null) {
+                    writeFile(outputFile, "");
+                } else {
+                    System.out.println(msg);
+                }
                 return;
             }
 
             List<String> command = new ArrayList<>();
-            command.add(cmd); // IMPORTANT: argv[0] must be original name
+            command.add(cmd); // argv[0] must be original name
 
             for (int i = 1; i < tokens.size(); i++) {
                 command.add(tokens.get(i));
@@ -176,7 +184,7 @@ public class Main {
 
             Process process = pb.start();
 
-            ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
             InputStream in = process.getInputStream();
             InputStream err = process.getErrorStream();
 
@@ -184,21 +192,35 @@ public class Main {
             int n;
 
             while ((n = in.read(buf)) != -1) {
-                stdout.write(buf, 0, n);
+                out.write(buf, 0, n);
             }
 
-            // stderr always to terminal
+            // stderr ALWAYS to terminal
             while ((n = err.read(buf)) != -1) {
                 System.out.write(buf, 0, n);
             }
 
             process.waitFor();
 
-            writeOutput(stdout.toString(), outputFile);
+            String output = out.toString();
+
+            if (outputFile != null) {
+                writeFile(outputFile, output);
+            } else {
+                if (!output.isEmpty()) {
+                    System.out.print(output);
+                }
+            }
 
         } catch (Exception e) {
             System.out.println(tokens.get(0) + ": command not found");
         }
+    }
+
+    private static void writeFile(String file, String content) {
+        try (FileWriter fw = new FileWriter(file, false)) {
+            fw.write(content);
+        } catch (IOException ignored) {}
     }
 
     // ================= PATH =================
