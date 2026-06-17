@@ -30,16 +30,22 @@ public class Main {
         StringBuilder current = new StringBuilder();
 
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'') {
+            if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 continue;
             }
 
-            if (Character.isWhitespace(c) && !inSingleQuotes) {
+            if (c == '"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+                continue;
+            }
+
+            if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
                 if (current.length() > 0) {
                     args.add(current.toString());
                     current.setLength(0);
@@ -154,7 +160,7 @@ public class Main {
                 continue;
             }
 
-            // external command
+            // external commands
             File executable = findExecutable(command);
 
             if (executable != null) {
