@@ -1,8 +1,5 @@
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -14,7 +11,7 @@ public class Main {
 
         String currentDirectory = System.getProperty("user.dir");
 
-        int jobCounter = 1; // 👈 added for background jobs
+        int jobCounter = 1;
 
         while (true) {
 
@@ -38,9 +35,6 @@ public class Main {
 
             List<String> tokens = parseCommand(input);
 
-            // =========================
-            // BACKGROUND JOB DETECTION
-            // =========================
             boolean background = false;
 
             if (!tokens.isEmpty() && "&".equals(tokens.get(tokens.size() - 1))) {
@@ -107,9 +101,7 @@ public class Main {
 
             if ("type".equals(command.get(0))) {
 
-                if (command.size() < 2) {
-                    continue;
-                }
+                if (command.size() < 2) continue;
 
                 String target = command.get(1);
 
@@ -178,9 +170,9 @@ public class Main {
                 ProcessBuilder pb = new ProcessBuilder(command);
                 pb.directory(new File(currentDirectory));
 
+                // stdout redirection (only if needed)
                 if (stdoutFile != null) {
                     File outFile = new File(stdoutFile);
-
                     File parent = outFile.getParentFile();
                     if (parent != null) parent.mkdirs();
 
@@ -191,77 +183,40 @@ public class Main {
                     }
                 }
 
+                // stderr redirection (only if needed)
                 if (stderrFile != null) {
-                    File errorFile = new File(stderrFile);
-
-                    File parent = errorFile.getParentFile();
+                    File errFile = new File(stderrFile);
+                    File parent = errFile.getParentFile();
                     if (parent != null) parent.mkdirs();
 
                     if (appendStderr) {
-                        pb.redirectError(ProcessBuilder.Redirect.appendTo(errorFile));
+                        pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
                     } else {
-                        pb.redirectError(errorFile);
+                        pb.redirectError(errFile);
                     }
                 }
 
                 Process process = pb.start();
 
-                // =========================
-                // BACKGROUND JOB HANDLING
-                // =========================
+                // BACKGROUND JOB
                 if (background) {
                     System.out.println("[" + jobCounter + "] " + process.pid());
                     jobCounter++;
                     continue;
                 }
 
-                Thread stderrThread = null;
-
-                if (stderrFile == null) {
-                    stderrThread = new Thread(() -> {
-                        try (BufferedReader err =
-                                     new BufferedReader(
-                                             new InputStreamReader(process.getErrorStream()))) {
-
-                            String line;
-                            while ((line = err.readLine()) != null) {
-                                System.out.println(line);
-                            }
-                        } catch (IOException ignored) {
-                        }
-                    });
-
-                    stderrThread.start();
-                }
-
-                if (stdoutFile == null) {
-                    try (BufferedReader stdout =
-                                 new BufferedReader(
-                                         new InputStreamReader(process.getInputStream()))) {
-
-                        String line;
-                        while ((line = stdout.readLine()) != null) {
-                            System.out.println(line);
-                        }
-                    }
-                }
-
+                // FOREGROUND JOB
                 process.waitFor();
-
-                if (stderrThread != null) {
-                    stderrThread.join();
-                }
 
             } catch (IOException e) {
 
                 if (stderrFile != null) {
                     File errorFile = new File(stderrFile);
-
                     File parent = errorFile.getParentFile();
                     if (parent != null) parent.mkdirs();
 
-                    try (PrintWriter writer =
-                                 new PrintWriter(new java.io.FileWriter(errorFile, appendStderr))) {
+                    try (java.io.PrintWriter writer =
+                                 new java.io.PrintWriter(new java.io.FileWriter(errorFile, appendStderr))) {
                         writer.println(command.get(0) + ": command not found");
                     }
                 } else {
