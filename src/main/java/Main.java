@@ -5,11 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
+
     public static void main(String[] args) throws Exception {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
-            // Prompt (required by tester)
+            // Prompt
             System.out.print("$ ");
             System.out.flush();
 
@@ -22,9 +23,9 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
-            // -----------------------
-            // Handle stderr: 2>
-            // -----------------------
+            // ----------------------------
+            // STDERR REDIRECTION (2>)
+            // ----------------------------
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
@@ -32,10 +33,9 @@ public class Main {
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // -----------------------
-            // Handle stdout: 1> or >
-            // IMPORTANT: check 1> first
-            // -----------------------
+            // ----------------------------
+            // STDOUT REDIRECTION (1> or >)
+            // ----------------------------
             if (line.contains("1>")) {
                 String[] parts = line.split("1>", 2);
                 line = parts[0].trim();
@@ -48,24 +48,20 @@ public class Main {
                 stdoutFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // -----------------------
-            // Tokenize command safely
-            // -----------------------
-            List<String> tokens = new ArrayList<>();
-            for (String t : line.split("\\s+")) {
-                if (!t.isEmpty()) tokens.add(t);
-            }
+            // ----------------------------
+            // TOKENIZE WITH QUOTES SUPPORT
+            // ----------------------------
+            List<String> tokens = tokenize(line);
 
             if (tokens.isEmpty()) continue;
 
             ProcessBuilder pb = new ProcessBuilder(tokens);
 
-            // stdin from terminal
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
-            // -----------------------
-            // stdout handling
-            // -----------------------
+            // ----------------------------
+            // STDOUT
+            // ----------------------------
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
                 if (f.getParentFile() != null) {
@@ -76,9 +72,9 @@ public class Main {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // -----------------------
-            // stderr handling
-            // -----------------------
+            // ----------------------------
+            // STDERR
+            // ----------------------------
             if (stderrFile != null) {
                 File f = new File(stderrFile);
                 if (f.getParentFile() != null) {
@@ -89,7 +85,6 @@ public class Main {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // Execute safely
             try {
                 Process p = pb.start();
                 p.waitFor();
@@ -97,5 +92,59 @@ public class Main {
                 System.out.println(e.getMessage());
             }
         }
+    }
+
+    // ----------------------------
+    // SHELL-LIKE TOKENIZER
+    // ----------------------------
+    private static List<String> tokenize(String line) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+
+        boolean inSingle = false;
+        boolean inDouble = false;
+        boolean escape = false;
+
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+
+            if (escape) {
+                current.append(c);
+                escape = false;
+                continue;
+            }
+
+            // backslash escape only works in double quotes
+            if (c == '\\' && inDouble) {
+                escape = true;
+                continue;
+            }
+
+            if (c == '\'' && !inDouble) {
+                inSingle = !inSingle;
+                continue;
+            }
+
+            if (c == '"' && !inSingle) {
+                inDouble = !inDouble;
+                continue;
+            }
+
+            if (!inSingle && !inDouble && Character.isWhitespace(c)) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+                continue;
+            }
+
+            current.append(c);
+        }
+
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+
+        return tokens;
     }
 }
