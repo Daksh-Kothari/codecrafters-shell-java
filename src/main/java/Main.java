@@ -23,9 +23,7 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
-            // ----------------------------
-            // STDERR REDIRECTION (2>)
-            // ----------------------------
+            // ---------------- stderr redirection ----------------
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
@@ -33,9 +31,7 @@ public class Main {
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ----------------------------
-            // STDOUT REDIRECTION (1> or >)
-            // ----------------------------
+            // ---------------- stdout redirection ----------------
             if (line.contains("1>")) {
                 String[] parts = line.split("1>", 2);
                 line = parts[0].trim();
@@ -48,9 +44,7 @@ public class Main {
                 stdoutFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ----------------------------
-            // TOKENIZE (FULL QUOTE SUPPORT)
-            // ----------------------------
+            // ---------------- tokenize with quoting rules ----------------
             List<String> tokens = tokenize(line);
 
             if (tokens.isEmpty()) continue;
@@ -58,27 +52,19 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(tokens);
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
-            // ----------------------------
-            // STDOUT
-            // ----------------------------
+            // stdout
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
-                if (f.getParentFile() != null) {
-                    f.getParentFile().mkdirs();
-                }
+                if (f.getParentFile() != null) f.getParentFile().mkdirs();
                 pb.redirectOutput(f);
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // ----------------------------
-            // STDERR
-            // ----------------------------
+            // stderr
             if (stderrFile != null) {
                 File f = new File(stderrFile);
-                if (f.getParentFile() != null) {
-                    f.getParentFile().mkdirs();
-                }
+                if (f.getParentFile() != null) f.getParentFile().mkdirs();
                 pb.redirectError(f);
             } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
@@ -93,12 +79,12 @@ public class Main {
         }
     }
 
-    // ----------------------------------------------------
-    // QUOTE-AWARE TOKENIZER (FIXES GU3 FAILURE)
-    // ----------------------------------------------------
+    // ------------------------------------------------------------
+    // FINAL QUOTING-AWARE TOKENIZER (GU3 FIX INCLUDED)
+    // ------------------------------------------------------------
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
+        StringBuilder cur = new StringBuilder();
 
         boolean inSingle = false;
         boolean inDouble = false;
@@ -106,58 +92,53 @@ public class Main {
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
 
-            // -------------------------
-            // SINGLE QUOTES (literal)
-            // -------------------------
+            // ---------------- single quotes ----------------
             if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
                 continue;
             }
 
-            // -------------------------
-            // DOUBLE QUOTES
-            // -------------------------
+            // ---------------- double quotes ----------------
             if (c == '"' && !inSingle) {
                 inDouble = !inDouble;
                 continue;
             }
 
-            // -------------------------
-            // ESCAPES INSIDE DOUBLE QUOTES
-            // -------------------------
+            // ---------------- escape rules in double quotes ----------------
             if (inDouble && c == '\\') {
                 if (i + 1 < line.length()) {
                     char next = line.charAt(i + 1);
 
-                    // Only certain characters are escaped in double quotes
+                    // only these are escaped in double quotes
                     if (next == '"' || next == '\\' || next == '$' || next == '`') {
-                        current.append(next);
-                        i++; // skip escaped char
+                        cur.append(next);
+                        i++; // consume next char
                     } else {
-                        current.append(c); // keep backslash literally
+                        // backslash is preserved literally
+                        cur.append('\\');
+                        cur.append(next);
+                        i++;
                     }
                 } else {
-                    current.append(c);
+                    cur.append('\\');
                 }
                 continue;
             }
 
-            // -------------------------
-            // SPLIT ON SPACE (OUTSIDE QUOTES)
-            // -------------------------
+            // ---------------- split on whitespace ----------------
             if (!inSingle && !inDouble && Character.isWhitespace(c)) {
-                if (current.length() > 0) {
-                    tokens.add(current.toString());
-                    current.setLength(0);
+                if (cur.length() > 0) {
+                    tokens.add(cur.toString());
+                    cur.setLength(0);
                 }
                 continue;
             }
 
-            current.append(c);
+            cur.append(c);
         }
 
-        if (current.length() > 0) {
-            tokens.add(current.toString());
+        if (cur.length() > 0) {
+            tokens.add(cur.toString());
         }
 
         return tokens;
