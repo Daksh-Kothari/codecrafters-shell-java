@@ -49,14 +49,13 @@ public class Main {
             }
 
             // ----------------------------
-            // TOKENIZE WITH QUOTES SUPPORT
+            // TOKENIZE (FULL QUOTE SUPPORT)
             // ----------------------------
             List<String> tokens = tokenize(line);
 
             if (tokens.isEmpty()) continue;
 
             ProcessBuilder pb = new ProcessBuilder(tokens);
-
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
 
             // ----------------------------
@@ -94,42 +93,58 @@ public class Main {
         }
     }
 
-    // ----------------------------
-    // SHELL-LIKE TOKENIZER
-    // ----------------------------
+    // ----------------------------------------------------
+    // QUOTE-AWARE TOKENIZER (FIXES GU3 FAILURE)
+    // ----------------------------------------------------
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
         StringBuilder current = new StringBuilder();
 
         boolean inSingle = false;
         boolean inDouble = false;
-        boolean escape = false;
 
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
 
-            if (escape) {
-                current.append(c);
-                escape = false;
-                continue;
-            }
-
-            // backslash escape only works in double quotes
-            if (c == '\\' && inDouble) {
-                escape = true;
-                continue;
-            }
-
+            // -------------------------
+            // SINGLE QUOTES (literal)
+            // -------------------------
             if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
                 continue;
             }
 
+            // -------------------------
+            // DOUBLE QUOTES
+            // -------------------------
             if (c == '"' && !inSingle) {
                 inDouble = !inDouble;
                 continue;
             }
 
+            // -------------------------
+            // ESCAPES INSIDE DOUBLE QUOTES
+            // -------------------------
+            if (inDouble && c == '\\') {
+                if (i + 1 < line.length()) {
+                    char next = line.charAt(i + 1);
+
+                    // Only certain characters are escaped in double quotes
+                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                        current.append(next);
+                        i++; // skip escaped char
+                    } else {
+                        current.append(c); // keep backslash literally
+                    }
+                } else {
+                    current.append(c);
+                }
+                continue;
+            }
+
+            // -------------------------
+            // SPLIT ON SPACE (OUTSIDE QUOTES)
+            // -------------------------
             if (!inSingle && !inDouble && Character.isWhitespace(c)) {
                 if (current.length() > 0) {
                     tokens.add(current.toString());
