@@ -1,134 +1,175 @@
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
 
 public class Main {
 
     public static void main(String[] args) throws Exception {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+        Scanner scanner = new Scanner(System.in);
 
         while (true) {
             System.out.print("$ ");
             System.out.flush();
 
-            String line = reader.readLine();
-            if (line == null) break;
+            if (!scanner.hasNextLine()) {
+                break;
+            }
 
-            line = line.trim();
-            if (line.isEmpty()) continue;
+            String input = scanner.nextLine().trim();
 
-            String stdoutFile = null;
+            if (input.isEmpty()) {
+                continue;
+            }
+
+            List<String> tokens = parseCommand(input);
+
             String stderrFile = null;
+            List<String> command = new ArrayList<>();
 
-            // ---------------- stderr redirection ----------------
-            if (line.contains("2>")) {
-                String[] parts = line.split("2>", 2);
-                line = parts[0].trim();
-                stderrFile = parts[1].trim().split("\\s+")[0];
+            for (int i = 0; i < tokens.size(); i++) {
+                if ("2>".equals(tokens.get(i))) {
+                    if (i + 1 < tokens.size()) {
+                        stderrFile = tokens.get(i + 1);
+                    }
+                    break;
+                }
+                command.add(tokens.get(i));
             }
 
-            // ---------------- stdout redirection ----------------
-            if (line.contains("1>")) {
-                String[] parts = line.split("1>", 2);
-                line = parts[0].trim();
-                stdoutFile = parts[1].trim().split("\\s+")[0];
-            } else if (line.contains(">")) {
-                String[] parts = line.split(">", 2);
-                line = parts[0].trim();
-                stdoutFile = parts[1].trim().split("\\s+")[0];
+            if (command.isEmpty()) {
+                continue;
             }
 
-            List<String> tokens = tokenize(line);
-            if (tokens.isEmpty()) continue;
-
-            ProcessBuilder pb = new ProcessBuilder(tokens);
-            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-
-            if (stdoutFile != null) {
-                File f = new File(stdoutFile);
-                if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                pb.redirectOutput(f);
-            } else {
-                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            }
-
-            if (stderrFile != null) {
-                File f = new File(stderrFile);
-                if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                pb.redirectError(f);
-            } else {
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            if ("exit".equals(command.get(0))) {
+                break;
             }
 
             try {
-                Process p = pb.start();
-                p.waitFor();
-            } catch (Exception e) {
-                System.out.println(e.getMessage());
+                ProcessBuilder pb = new ProcessBuilder(command);
+
+                if (stderrFile != null) {
+                    File errorFile = new File(stderrFile);
+
+                    File parent = errorFile.getParentFile();
+                    if (parent != null) {
+                        parent.mkdirs();
+                    }
+
+                    pb.redirectError(errorFile);
+                }
+
+                Process process = pb.start();
+
+                try (BufferedReader stdout =
+                             new BufferedReader(
+                                     new InputStreamReader(
+                                             process.getInputStream()))) {
+
+                    String line;
+                    while ((line = stdout.readLine()) != null) {
+                        System.out.println(line);
+                    }
+                }
+
+                process.waitFor();
+
+            } catch (IOException e) {
+
+                if (stderrFile != null) {
+                    File errorFile = new File(stderrFile);
+
+                    File parent = errorFile.getParentFile();
+                    if (parent != null) {
+                        parent.mkdirs();
+                    }
+
+                    try (PrintWriter writer = new PrintWriter(errorFile)) {
+                        writer.println(command.get(0) + ": command not found");
+                    }
+                } else {
+                    System.out.println(command.get(0) + ": command not found");
+                }
             }
         }
     }
 
-    // =========================================================
-    // FIXED TOKENIZER (GU3 correct behavior)
-    // =========================================================
-    private static List<String> tokenize(String line) {
+    private static List<String> parseCommand(String input) {
         List<String> tokens = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
+        StringBuilder current = new StringBuilder();
 
-        boolean inSingle = false;
-        boolean inDouble = false;
+        boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
 
-            // ---------------- single quotes ----------------
-            if (c == '\'' && !inDouble) {
-                inSingle = !inSingle;
-                continue;
-            }
-
-            // ---------------- double quotes ----------------
-            if (c == '"' && !inSingle) {
-                inDouble = !inDouble;
-                continue;
-            }
-
-            // ---------------- escape inside double quotes ----------------
-            if (inDouble && c == '\\') {
-                i++; // consume backslash
-
-                if (i >= line.length()) break;
-
-                char next = line.charAt(i);
-
-                // Only these are escaped in double quotes
-                if (next == '"' || next == '\\' || next == '$' || next == '`') {
-                    cur.append(next);
+            if (inSingleQuotes) {
+                if (c == '\'') {
+                    inSingleQuotes = false;
                 } else {
-                    // backslash is ignored, only next char kept
-                    cur.append(next);
-                }
-
-                continue;
-            }
-
-            // ---------------- whitespace split ----------------
-            if (!inSingle && !inDouble && Character.isWhitespace(c)) {
-                if (cur.length() > 0) {
-                    tokens.add(cur.toString());
-                    cur.setLength(0);
+                    current.append(c);
                 }
                 continue;
             }
 
-            cur.append(c);
+            if (inDoubleQuotes) {
+
+                if (c == '\\' && i + 1 < input.length()) {
+                    char next = input.charAt(i + 1);
+
+                    if (next == '"' || next == '\\' || next == '$') {
+                        current.append(next);
+                        i++;
+                        continue;
+                    }
+
+                    current.append('\\');
+                    continue;
+                }
+
+                if (c == '"') {
+                    inDoubleQuotes = false;
+                    continue;
+                }
+
+                current.append(c);
+                continue;
+            }
+
+            if (c == '\'') {
+                inSingleQuotes = true;
+                continue;
+            }
+
+            if (c == '"') {
+                inDoubleQuotes = true;
+                continue;
+            }
+
+            if (c == '\\' && i + 1 < input.length()) {
+                current.append(input.charAt(i + 1));
+                i++;
+                continue;
+            }
+
+            if (Character.isWhitespace(c)) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+                continue;
+            }
+
+            current.append(c);
         }
 
-        if (cur.length() > 0) {
-            tokens.add(cur.toString());
+        if (current.length() > 0) {
+            tokens.add(current.toString());
         }
 
         return tokens;
