@@ -11,6 +11,7 @@ public class Main {
             new File(System.getProperty("user.dir"));
 
     public static void main(String[] args) throws Exception {
+
         BufferedReader reader =
                 new BufferedReader(new InputStreamReader(System.in));
 
@@ -26,12 +27,9 @@ public class Main {
 
             String command = tokens.get(0);
 
-            // exit
+            
             if ("exit".equals(command)) {
-                if (tokens.size() > 1 && "0".equals(tokens.get(1))) {
-                    break;
-                }
-                continue;
+                System.exit(0);
             }
 
             // pwd
@@ -42,13 +40,9 @@ public class Main {
 
             // cd
             if ("cd".equals(command)) {
-                String target;
-
-                if (tokens.size() < 2 || "~".equals(tokens.get(1))) {
-                    target = System.getenv("HOME");
-                } else {
-                    target = tokens.get(1);
-                }
+                String target = (tokens.size() < 2 || "~".equals(tokens.get(1)))
+                        ? System.getenv("HOME")
+                        : tokens.get(1);
 
                 try {
                     File dir = new File(target);
@@ -89,6 +83,7 @@ public class Main {
                         System.out.println(target + ": not found");
                     }
                 }
+
                 continue;
             }
 
@@ -110,46 +105,47 @@ public class Main {
 
     private static void runExternal(List<String> tokens) {
         try {
-            String cmdName = tokens.get(0);
-            String executable = findExecutable(cmdName);
+            String cmd = tokens.get(0);
+            String exec = findExecutable(cmd);
 
-            if (executable == null) {
-                System.out.println(cmdName + ": command not found");
+            if (exec == null) {
+                System.out.println(cmd + ": command not found");
                 return;
             }
 
-            List<String> cmd = new ArrayList<>();
+            List<String> command = new ArrayList<>();
 
-            // IMPORTANT FIX: argv[0] must be ORIGINAL name, not full path
-            cmd.add(cmdName);
+            // IMPORTANT: argv[0] must be original name
+            command.add(cmd);
 
             for (int i = 1; i < tokens.size(); i++) {
-                cmd.add(tokens.get(i));
+                command.add(tokens.get(i));
             }
 
-            ProcessBuilder pb = new ProcessBuilder(cmd);
+            ProcessBuilder pb = new ProcessBuilder(command);
             pb.directory(currentDirectory);
             pb.redirectErrorStream(true);
 
-            Process p = pb.start();
+            Process process = pb.start();
 
-            try (InputStream is = p.getInputStream()) {
-                byte[] buf = new byte[8192];
+            try (InputStream is = process.getInputStream()) {
+                byte[] buffer = new byte[8192];
                 int n;
-                while ((n = is.read(buf)) != -1) {
-                    System.out.write(buf, 0, n);
+
+                while ((n = is.read(buffer)) != -1) {
+                    System.out.write(buffer, 0, n);
                 }
                 System.out.flush();
             }
 
-            p.waitFor();
+            process.waitFor();
 
         } catch (Exception e) {
             System.out.println(tokens.get(0) + ": command not found");
         }
     }
 
-    // ---------------- PATH LOOKUP ----------------
+    // ---------------- PATH ----------------
 
     private static String findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
