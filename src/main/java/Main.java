@@ -12,6 +12,8 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
+        String currentDirectory = System.getProperty("user.dir");
+
         while (true) {
             System.out.print("$ ");
             System.out.flush();
@@ -59,29 +61,37 @@ public class Main {
             if ("exit".equals(command.get(0))) {
                 break;
             }
+
             if ("cd".equals(command.get(0))) {
 
-    String target;
+                String target;
 
-    if (command.size() < 2 || "~".equals(command.get(1))) {
-        target = System.getProperty("user.home");
-    } else {
-        target = command.get(1);
-    }
+                if (command.size() < 2 || "~".equals(command.get(1))) {
+                    target = System.getProperty("user.home");
+                } else {
+                    target = command.get(1);
+                }
 
-    File dir = new File(target);
+                File dir;
 
-    if (!dir.exists() || !dir.isDirectory()) {
-        System.out.println("cd: " + target + ": No such file or directory");
-    } else {
-        System.setProperty("user.dir", dir.getAbsolutePath());
-    }
+                if (new File(target).isAbsolute()) {
+                    dir = new File(target);
+                } else {
+                    dir = new File(currentDirectory, target);
+                }
 
-    continue;
-}
+                if (!dir.exists() || !dir.isDirectory()) {
+                    System.out.println("cd: " + target + ": No such file or directory");
+                } else {
+                    currentDirectory = dir.getCanonicalPath();
+                }
+
+                continue;
+            }
+
             try {
                 ProcessBuilder pb = new ProcessBuilder(command);
-pb.directory(new File(System.getProperty("user.dir")));
+                pb.directory(new File(currentDirectory));
 
                 if (stdoutFile != null) {
                     File outFile = new File(stdoutFile);
@@ -107,44 +117,44 @@ pb.directory(new File(System.getProperty("user.dir")));
 
                 Process process = pb.start();
 
-Thread stderrThread = null;
+                Thread stderrThread = null;
 
-if (stderrFile == null) {
-    stderrThread = new Thread(() -> {
-        try (BufferedReader err =
-                     new BufferedReader(
-                             new InputStreamReader(
-                                     process.getErrorStream()))) {
+                if (stderrFile == null) {
+                    stderrThread = new Thread(() -> {
+                        try (BufferedReader err =
+                                     new BufferedReader(
+                                             new InputStreamReader(
+                                                     process.getErrorStream()))) {
 
-            String line;
-            while ((line = err.readLine()) != null) {
-                System.out.println(line);
-            }
-        } catch (IOException ignored) {
-        }
-    });
+                            String line;
+                            while ((line = err.readLine()) != null) {
+                                System.out.println(line);
+                            }
+                        } catch (IOException ignored) {
+                        }
+                    });
 
-    stderrThread.start();
-}
+                    stderrThread.start();
+                }
 
-if (stdoutFile == null) {
-    try (BufferedReader stdout =
-                 new BufferedReader(
-                         new InputStreamReader(
-                                 process.getInputStream()))) {
+                if (stdoutFile == null) {
+                    try (BufferedReader stdout =
+                                 new BufferedReader(
+                                         new InputStreamReader(
+                                                 process.getInputStream()))) {
 
-        String line;
-        while ((line = stdout.readLine()) != null) {
-            System.out.println(line);
-        }
-    }
-}
+                        String line;
+                        while ((line = stdout.readLine()) != null) {
+                            System.out.println(line);
+                        }
+                    }
+                }
 
-process.waitFor();
+                process.waitFor();
 
-if (stderrThread != null) {
-    stderrThread.join();
-}
+                if (stderrThread != null) {
+                    stderrThread.join();
+                }
 
             } catch (IOException e) {
 
