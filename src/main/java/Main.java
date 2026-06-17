@@ -10,7 +10,6 @@ public class Main {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
-            // Prompt
             System.out.print("$ ");
             System.out.flush();
 
@@ -23,14 +22,14 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
-            // ---------------- stderr redirection ----------------
+            // ---------------- stderr (2>) ----------------
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ---------------- stdout redirection ----------------
+            // ---------------- stdout (1> or >) ----------------
             if (line.contains("1>")) {
                 String[] parts = line.split("1>", 2);
                 line = parts[0].trim();
@@ -42,7 +41,6 @@ public class Main {
             }
 
             List<String> tokens = tokenize(line);
-
             if (tokens.isEmpty()) continue;
 
             ProcessBuilder pb = new ProcessBuilder(tokens);
@@ -75,9 +73,9 @@ public class Main {
         }
     }
 
-    // ============================================================
-    // FINAL TOKENIZER (FIXES GU3 BACKSLASH BUG)
-    // ============================================================
+    // =========================================================
+    // FINAL ROBUST TOKENIZER (GU3 SAFE)
+    // =========================================================
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
@@ -102,22 +100,21 @@ public class Main {
 
             // ---------------- backslash inside double quotes ----------------
             if (inDouble && c == '\\') {
-                if (i + 1 < line.length()) {
-                    char next = line.charAt(i + 1);
-
-                    // Only these are escaped in double quotes
-                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
-                        cur.append(next);
-                        i++; // consume next char
-                    } else {
-                        // backslash is preserved literally
-                        cur.append('\\');
-                        cur.append(next);
-                        i++;
-                    }
+                if (i + 1 >= line.length()) {
+                    // trailing backslash → ignore
+                    continue;
                 }
-                // IMPORTANT FIX:
-                // trailing '\' is ignored (DO NOT append anything)
+
+                char next = line.charAt(i + 1);
+
+                if (next == '"' || next == '\\') {
+                    cur.append(next);
+                    i++; // consume escape
+                } else {
+                    cur.append('\\');
+                    cur.append(next);
+                    i++;
+                }
                 continue;
             }
 
