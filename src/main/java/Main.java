@@ -100,28 +100,20 @@ public class Main {
 
             // ---------------- escape handling (inside double quotes) ----------------
             if (inDouble && c == '\\') {
-                if (i + 1 < line.length()) {
-                    char next = line.charAt(i + 1);
+    if (i + 1 < line.length()) {
+        char next = line.charAt(i + 1);
 
-                    switch (next) {
-                        case '"':
-                        case '\\':
-                        case '$':
-                        case '`':
-                            cur.append(next);
-                            i++; // consume escaped char
-                            break;
+        // Only these are special escapes in double quotes
+        if (next == '"' || next == '\\' || next == '$' || next == '`') {
+            cur.append(next);   // escape interpreted
+        } else {
+            cur.append(next);   // backslash is ignored, next char kept
+        }
 
-                        default:
-                            // keep backslash literally + next char
-                            cur.append('\\');
-                            cur.append(next);
-                            i++;
-                            break;
-                    }
-                }
-                continue;
-            }
+        i++; // ALWAYS consume next char
+    }
+    continue;
+}
 
             // ---------------- whitespace splitting ----------------
             if (!inSingle && !inDouble && Character.isWhitespace(c)) {
