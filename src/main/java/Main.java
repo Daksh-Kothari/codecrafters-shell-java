@@ -8,40 +8,42 @@ public class Main {
     public static void main(String[] args) throws Exception {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
-        String line;
-        while ((line = reader.readLine()) != null) {
+        while (true) {
+            // IMPORTANT: prompt must appear
+            System.out.print("$ ");
+            System.out.flush();
+
+            String line = reader.readLine();
+            if (line == null) break;
+
             line = line.trim();
             if (line.isEmpty()) continue;
 
             if (line.contains("2>")) {
-                // Split command and error file
                 String[] parts = line.split("2>", 2);
 
-                String commandPart = parts[0].trim();
-                String errorFile = parts[1].trim();
+                String cmd = parts[0].trim();
+                String file = parts[1].trim();
 
-                execute(commandPart, errorFile);
+                execute(cmd, file);
             } else {
                 execute(line, null);
             }
         }
     }
 
-    private static void execute(String commandLine, String errorFile) throws Exception {
+    private static void execute(String commandLine, String errFile) throws Exception {
         List<String> tokens = Arrays.asList(commandLine.split(" "));
 
         ProcessBuilder pb = new ProcessBuilder(tokens);
+        pb.inheritIO(); // stdout + stdin behavior
 
-        // stdout always goes to terminal (default)
-        pb.inheritIO();
-
-        // redirect stderr if needed
-        if (errorFile != null && !errorFile.isEmpty()) {
-            File f = new File(errorFile);
-            f.getParentFile().mkdirs(); // ensure directory exists
+        if (errFile != null) {
+            File f = new File(errFile);
+            if (f.getParentFile() != null) {
+                f.getParentFile().mkdirs();
+            }
             pb.redirectError(f);
-        } else {
-            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         }
 
         Process p = pb.start();
