@@ -1,5 +1,8 @@
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
@@ -25,24 +28,29 @@ public class Main {
             List<String> tokens = tokenize(line);
             if (tokens.isEmpty()) continue;
 
-            String command = tokens.get(0);
+            Command cmd = parseRedirection(tokens);
+            List<String> argsList = cmd.args;
 
-            
+            if (argsList.isEmpty()) continue;
+
+            String command = argsList.get(0);
+
+            // ---------------- EXIT ----------------
             if ("exit".equals(command)) {
                 System.exit(0);
             }
 
-            // pwd
+            // ---------------- PWD ----------------
             if ("pwd".equals(command)) {
-                System.out.println(currentDirectory.getAbsolutePath());
+                writeOutput(currentDirectory.getAbsolutePath(), cmd.outputFile);
                 continue;
             }
 
-            // cd
+            // ---------------- CD ----------------
             if ("cd".equals(command)) {
-                String target = (tokens.size() < 2 || "~".equals(tokens.get(1)))
+                String target = (argsList.size() < 2 || "~".equals(argsList.get(1)))
                         ? System.getenv("HOME")
-                        : tokens.get(1);
+                        : argsList.get(1);
 
                 try {
                     File dir = new File(target);
@@ -67,43 +75,86 @@ public class Main {
                 continue;
             }
 
-            // type
+            // ---------------- TYPE ----------------
             if ("type".equals(command)) {
-                if (tokens.size() < 2) continue;
+                if (argsList.size() < 2) continue;
 
-                String target = tokens.get(1);
+                String target = argsList.get(1);
 
                 if (isBuiltin(target)) {
-                    System.out.println(target + " is a shell builtin");
+                    writeOutput(target + " is a shell builtin", cmd.outputFile);
                 } else {
                     String path = findExecutable(target);
                     if (path != null) {
-                        System.out.println(target + " is " + path);
+                        writeOutput(target + " is " + path, cmd.outputFile);
                     } else {
-                        System.out.println(target + ": not found");
+                        writeOutput(target + ": not found", cmd.outputFile);
                     }
                 }
-
                 continue;
             }
 
-            // echo
+            // ---------------- ECHO ----------------
             if ("echo".equals(command)) {
-                for (int i = 1; i < tokens.size(); i++) {
-                    if (i > 1) System.out.print(" ");
-                    System.out.print(tokens.get(i));
+                StringBuilder sb = new StringBuilder();
+
+                for (int i = 1; i < argsList.size(); i++) {
+                    if (i > 1) sb.append(" ");
+                    sb.append(argsList.get(i));
                 }
-                System.out.println();
+
+                writeOutput(sb.toString(), cmd.outputFile);
                 continue;
             }
 
-            runExternal(tokens);
+            // ---------------- EXTERNAL ----------------
+            runExternal(argsList, cmd.outputFile);
         }
     }
 
-    // ---------------- EXECUTION ----------------
+    // ================= REDIRECTION =================
 
-    private static void runExternal(List<String> tokens) {
+    static class Command {
+        List<String> args;
+        String outputFile;
+
+        Command(List<String> args, String outputFile) {
+            this.args = args;
+            this.outputFile = outputFile;
+        }
+    }
+
+    private static Command parseRedirection(List<String> tokens) {
+        List<String> cmd = new ArrayList<>();
+        String outputFile = null;
+
+        for (int i = 0; i < tokens.size(); i++) {
+            String t = tokens.get(i);
+
+            if ((t.equals(">") || t.equals("1>")) && i + 1 < tokens.size()) {
+                outputFile = tokens.get(i + 1);
+                i++; // skip filename
+            } else {
+                cmd.add(t);
+            }
+        }
+
+        return new Command(cmd, outputFile);
+    }
+
+    private static void writeOutput(String text, String file) {
+        if (file != null) {
+            try (FileWriter fw = new FileWriter(file, false)) {
+                fw.write(text);
+            } catch (IOException ignored) {}
+        } else {
+            System.out.println(text);
+        }
+    }
+
+    // ================= EXTERNAL =================
+
+    private static void runExternal(List<String> tokens, String outputFile) {
         try {
             String cmd = tokens.get(0);
             String exec = findExecutable(cmd);
@@ -114,9 +165,7 @@ public class Main {
             }
 
             List<String> command = new ArrayList<>();
-
-            // IMPORTANT: argv[0] must be original name
-            command.add(cmd);
+            command.add(cmd); // IMPORTANT: argv[0] must be original name
 
             for (int i = 1; i < tokens.size(); i++) {
                 command.add(tokens.get(i));
@@ -124,28 +173,35 @@ public class Main {
 
             ProcessBuilder pb = new ProcessBuilder(command);
             pb.directory(currentDirectory);
-            pb.redirectErrorStream(true);
 
             Process process = pb.start();
 
-            try (InputStream is = process.getInputStream()) {
-                byte[] buffer = new byte[8192];
-                int n;
+            ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+            InputStream in = process.getInputStream();
+            InputStream err = process.getErrorStream();
 
-                while ((n = is.read(buffer)) != -1) {
-                    System.out.write(buffer, 0, n);
-                }
-                System.out.flush();
+            byte[] buf = new byte[8192];
+            int n;
+
+            while ((n = in.read(buf)) != -1) {
+                stdout.write(buf, 0, n);
+            }
+
+            // stderr always to terminal
+            while ((n = err.read(buf)) != -1) {
+                System.out.write(buf, 0, n);
             }
 
             process.waitFor();
+
+            writeOutput(stdout.toString(), outputFile);
 
         } catch (Exception e) {
             System.out.println(tokens.get(0) + ": command not found");
         }
     }
 
-    // ---------------- PATH ----------------
+    // ================= PATH =================
 
     private static String findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
@@ -170,7 +226,7 @@ public class Main {
                 || cmd.equals("type");
     }
 
-    // ---------------- TOKENIZER ----------------
+    // ================= TOKENIZER =================
 
     private static List<String> tokenize(String input) {
         List<String> result = new ArrayList<>();
