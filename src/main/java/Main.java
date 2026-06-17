@@ -94,10 +94,11 @@ if ("type".equals(command.get(0))) {
     String target = command.get(1);
 
     if ("echo".equals(target)
-            || "exit".equals(target)
-            || "type".equals(target)
-            || "pwd".equals(target)
-            || "cd".equals(target)) {
+        || "exit".equals(target)
+        || "type".equals(target)
+        || "pwd".equals(target)
+        || "cd".equals(target)
+        || "jobs".equals(target)) {
 
         System.out.println(target + " is a shell builtin");
         continue;
