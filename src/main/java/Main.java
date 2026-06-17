@@ -26,15 +26,12 @@ public class Main {
             String line = reader.readLine();
             if (line == null) break;
 
-            List<String> tokens = tokenize(line);
+            RedirCommand parsed = parseRedirection(line);
+            List<String> tokens = parsed.args;
+
             if (tokens.isEmpty()) continue;
 
-            Command parsed = parseRedirection(tokens);
-            List<String> argsList = parsed.args;
-
-            if (argsList.isEmpty()) continue;
-
-            String command = argsList.get(0);
+            String command = tokens.get(0);
 
             // ---------------- EXIT ----------------
             if ("exit".equals(command)) {
@@ -43,15 +40,16 @@ public class Main {
 
             // ---------------- PWD ----------------
             if ("pwd".equals(command)) {
-                writeOutput(currentDirectory.getAbsolutePath(), parsed.outputFile);
+                writeOut(currentDirectory.getAbsolutePath(),
+                        parsed.stdoutFile);
                 continue;
             }
 
             // ---------------- CD ----------------
             if ("cd".equals(command)) {
-                String target = (argsList.size() < 2 || "~".equals(argsList.get(1)))
+                String target = (tokens.size() < 2 || "~".equals(tokens.get(1)))
                         ? System.getenv("HOME")
-                        : argsList.get(1);
+                        : tokens.get(1);
 
                 try {
                     File dir = new File(target);
@@ -79,18 +77,22 @@ public class Main {
 
             // ---------------- TYPE ----------------
             if ("type".equals(command)) {
-                if (argsList.size() < 2) continue;
+                if (tokens.size() < 2) continue;
 
-                String target = argsList.get(1);
+                String target = tokens.get(1);
 
                 if (isBuiltin(target)) {
-                    writeOutput(target + " is a shell builtin", parsed.outputFile);
+                    writeOut(target + " is a shell builtin",
+                            parsed.stdoutFile);
                 } else {
                     String path = findExecutable(target);
+
                     if (path != null) {
-                        writeOutput(target + " is " + path, parsed.outputFile);
+                        writeOut(target + " is " + path,
+                                parsed.stdoutFile);
                     } else {
-                        writeOutput(target + ": not found", parsed.outputFile);
+                        writeOut(target + ": not found",
+                                parsed.stdoutFile);
                     }
                 }
 
@@ -99,19 +101,24 @@ public class Main {
 
             // ---------------- ECHO ----------------
             if ("echo".equals(command)) {
+
                 StringBuilder sb = new StringBuilder();
 
-                for (int i = 1; i < argsList.size(); i++) {
+                for (int i = 1; i < tokens.size(); i++) {
                     if (i > 1) sb.append(" ");
-                    sb.append(argsList.get(i));
+                    sb.append(tokens.get(i));
                 }
 
-                writeOutput(sb.toString(), parsed.outputFile);
+                writeOut(sb.toString(),
+                        parsed.stdoutFile);
+
                 continue;
             }
 
             // ---------------- EXTERNAL ----------------
-            runExternal(argsList, parsed.outputFile);
+            runExternal(tokens,
+                    parsed.stdoutFile,
+                    parsed.stderrFile);
         }
     }
 
@@ -119,35 +126,56 @@ public class Main {
     // REDIRECTION
     // =====================================================
 
-    static class Command {
+    static class RedirCommand {
         List<String> args;
-        String outputFile;
+        String stdoutFile;
+        String stderrFile;
 
-        Command(List<String> args, String outputFile) {
+        RedirCommand(List<String> args,
+                     String stdoutFile,
+                     String stderrFile) {
             this.args = args;
-            this.outputFile = outputFile;
+            this.stdoutFile = stdoutFile;
+            this.stderrFile = stderrFile;
         }
     }
 
-    private static Command parseRedirection(List<String> tokens) {
-        List<String> cmd = new ArrayList<>();
-        String outputFile = null;
+    private static RedirCommand parseRedirection(String input) {
+
+        List<String> tokens = tokenize(input);
+
+        List<String> args = new ArrayList<>();
+        String stdoutFile = null;
+        String stderrFile = null;
 
         for (int i = 0; i < tokens.size(); i++) {
+
             String t = tokens.get(i);
 
             if ((t.equals(">") || t.equals("1>")) && i + 1 < tokens.size()) {
-                outputFile = tokens.get(i + 1);
+                stdoutFile = tokens.get(i + 1);
                 i++;
-            } else {
-                cmd.add(t);
+            }
+
+            else if (t.equals("2>") && i + 1 < tokens.size()) {
+                stderrFile = tokens.get(i + 1);
+                i++;
+            }
+
+            else {
+                args.add(t);
             }
         }
 
-        return new Command(cmd, outputFile);
+        return new RedirCommand(args, stdoutFile, stderrFile);
     }
 
-    private static void writeOutput(String text, String file) {
+    // =====================================================
+    // OUTPUT
+    // =====================================================
+
+    private static void writeOut(String text, String file) {
+
         if (file != null) {
             try (FileWriter fw = new FileWriter(file, false)) {
                 fw.write(text);
@@ -155,7 +183,6 @@ public class Main {
         } else {
             System.out.print(text);
 
-            // ✅ CRITICAL FIX: ensure clean separation from prompt
             if (!text.endsWith("\n")) {
                 System.out.print("\n");
             }
@@ -163,23 +190,30 @@ public class Main {
     }
 
     // =====================================================
-    // EXTERNAL COMMAND EXECUTION
+    // EXTERNAL COMMAND EXECUTION (FINAL FIXED)
     // =====================================================
 
-    private static void runExternal(List<String> tokens, String outputFile) {
+    private static void runExternal(List<String> tokens,
+                                   String stdoutFile,
+                                   String stderrFile) {
+
         try {
             String cmd = tokens.get(0);
             String exec = findExecutable(cmd);
 
             if (exec == null) {
-                if (outputFile == null) {
-                    System.out.println(cmd + ": command not found");
+                String msg = cmd + ": command not found";
+
+                if (stderrFile != null) {
+                    writeFile(stderrFile, msg + "\n");
+                } else {
+                    System.out.println(msg);
                 }
                 return;
             }
 
             List<String> command = new ArrayList<>();
-            command.add(cmd); // argv[0] must be original name
+            command.add(cmd);
 
             for (int i = 1; i < tokens.size(); i++) {
                 command.add(tokens.get(i));
@@ -190,34 +224,42 @@ public class Main {
 
             Process process = pb.start();
 
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+            ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
             InputStream in = process.getInputStream();
             InputStream err = process.getErrorStream();
 
             byte[] buf = new byte[8192];
             int n;
 
+            // collect stdout
             while ((n = in.read(buf)) != -1) {
-                out.write(buf, 0, n);
+                stdout.write(buf, 0, n);
             }
 
+            // collect stderr
             while ((n = err.read(buf)) != -1) {
-                System.out.write(buf, 0, n);
+                stderr.write(buf, 0, n);
             }
 
             process.waitFor();
 
-            String output = out.toString().trim(); // ✅ IMPORTANT FIX
+            String out = stdout.toString();
+            String errOut = stderr.toString();
 
-            if (outputFile != null) {
-                writeFile(outputFile, output);
+            // stdout handling
+            if (stdoutFile != null) {
+                writeFile(stdoutFile, out);
             } else {
-                System.out.print(output);
+                System.out.print(out);
+            }
 
-                // ✅ CRITICAL FIX: prevents "$" joining output
-                if (!output.isEmpty() && !output.endsWith("\n")) {
-                    System.out.print("\n");
-                }
+            // stderr handling
+            if (stderrFile != null) {
+                writeFile(stderrFile, errOut);
+            } else {
+                System.out.print(errOut);
             }
 
         } catch (Exception e) {
@@ -239,9 +281,7 @@ public class Main {
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) return null;
 
-        String[] paths = pathEnv.split(File.pathSeparator);
-
-        for (String p : paths) {
+        for (String p : pathEnv.split(File.pathSeparator)) {
             File f = new File(p, command);
             if (f.exists() && f.canExecute()) {
                 return f.getAbsolutePath();
@@ -263,6 +303,7 @@ public class Main {
     // =====================================================
 
     private static List<String> tokenize(String input) {
+
         List<String> result = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
 
@@ -285,7 +326,6 @@ public class Main {
 
                 char c = input.charAt(i);
 
-                // single quotes
                 if (c == '\'') {
                     i++;
                     while (i < input.length()
@@ -295,7 +335,6 @@ public class Main {
                     if (i < input.length()) i++;
                 }
 
-                // double quotes
                 else if (c == '"') {
                     i++;
                     while (i < input.length()
@@ -318,7 +357,6 @@ public class Main {
                     if (i < input.length()) i++;
                 }
 
-                // unquoted
                 else {
                     if (c == '\\' && i + 1 < input.length()) {
                         cur.append(input.charAt(i + 1));
