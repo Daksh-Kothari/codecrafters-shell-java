@@ -1,10 +1,15 @@
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
+
+    private static File currentDirectory =
+            new File(System.getProperty("user.dir"));
 
     public static void main(String[] args) throws Exception {
         BufferedReader reader =
@@ -28,6 +33,7 @@ public class Main {
 
             String command = tokens.get(0);
 
+            // exit
             if ("exit".equals(command)) {
                 if (tokens.size() > 1 && "0".equals(tokens.get(1))) {
                     break;
@@ -35,6 +41,46 @@ public class Main {
                 continue;
             }
 
+            // pwd
+            if ("pwd".equals(command)) {
+                System.out.println(currentDirectory.getAbsolutePath());
+                continue;
+            }
+
+            // cd
+            if ("cd".equals(command)) {
+                String target;
+
+                if (tokens.size() < 2 || "~".equals(tokens.get(1))) {
+                    target = System.getenv("HOME");
+                } else {
+                    target = tokens.get(1);
+                }
+
+                try {
+                    File dir = new File(target);
+
+                    if (!dir.isAbsolute()) {
+                        dir = new File(currentDirectory, target);
+                    }
+
+                    dir = dir.getCanonicalFile();
+
+                    if (dir.exists() && dir.isDirectory()) {
+                        currentDirectory = dir;
+                    } else {
+                        System.out.println(
+                                "cd: " + target + ": No such file or directory");
+                    }
+                } catch (IOException e) {
+                    System.out.println(
+                            "cd: " + target + ": No such file or directory");
+                }
+
+                continue;
+            }
+
+            // echo
             if ("echo".equals(command)) {
                 for (int i = 1; i < tokens.size(); i++) {
                     if (i > 1) {
@@ -53,6 +99,8 @@ public class Main {
     private static void runExternal(List<String> tokens) {
         try {
             ProcessBuilder pb = new ProcessBuilder(tokens);
+
+            pb.directory(currentDirectory);
             pb.redirectErrorStream(true);
 
             Process process = pb.start();
@@ -69,6 +117,7 @@ public class Main {
             }
 
             process.waitFor();
+
         } catch (Exception ignored) {
         }
     }
@@ -97,7 +146,7 @@ public class Main {
 
                 char c = input.charAt(i);
 
-                // Single quoted string
+                // single quotes
                 if (c == '\'') {
                     i++;
 
@@ -112,7 +161,7 @@ public class Main {
                     }
                 }
 
-                // Double quoted string
+                // double quotes
                 else if (c == '"') {
                     i++;
 
@@ -140,7 +189,7 @@ public class Main {
                     }
                 }
 
-                // Unquoted text
+                // unquoted text
                 else {
                     if (c == '\\' && i + 1 < input.length()) {
                         current.append(input.charAt(i + 1));
