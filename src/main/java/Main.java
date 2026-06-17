@@ -74,7 +74,7 @@ public class Main {
     }
 
     // =========================================================
-    // FINAL TOKENIZER (GU3 SAFE, SIMPLIFIED & CORRECT)
+    // FIXED TOKENIZER (GU3 COMPLIANT)
     // =========================================================
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
@@ -98,26 +98,32 @@ public class Main {
                 continue;
             }
 
-            // ---------------- escape handling (ONLY inside double quotes) ----------------
+            // ---------------- escape handling (inside double quotes) ----------------
             if (inDouble && c == '\\') {
                 if (i + 1 < line.length()) {
                     char next = line.charAt(i + 1);
 
-                    // Only valid escapes
-                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
-                        cur.append(next);
-                        i++; // consume next char
-                    } else {
-                        // keep literal backslash + next char
-                        cur.append('\\');
-                        cur.append(next);
-                        i++;
+                    switch (next) {
+                        case '"':
+                        case '\\':
+                        case '$':
+                        case '`':
+                            cur.append(next);
+                            i++; // consume escaped char
+                            break;
+
+                        default:
+                            // keep backslash literally + next char
+                            cur.append('\\');
+                            cur.append(next);
+                            i++;
+                            break;
                     }
                 }
                 continue;
             }
 
-            // ---------------- whitespace split ----------------
+            // ---------------- whitespace splitting ----------------
             if (!inSingle && !inDouble && Character.isWhitespace(c)) {
                 if (cur.length() > 0) {
                     tokens.add(cur.toString());
