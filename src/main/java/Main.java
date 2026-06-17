@@ -11,13 +11,13 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
-        String stdoutFile = null;
-String stderrFile = null;
-boolean appendStdout = false;
-
+        
         String currentDirectory = System.getProperty("user.dir");
-
+        
         while (true) {
+            String stdoutFile = null;
+    String stderrFile = null;
+    boolean appendStdout = false;
             System.out.print("$ ");
             System.out.flush();
 
