@@ -22,14 +22,14 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
-            // ---------------- stderr (2>) ----------------
+            // ---------------- stderr redirection ----------------
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
                 line = parts[0].trim();
                 stderrFile = parts[1].trim().split("\\s+")[0];
             }
 
-            // ---------------- stdout (1> or >) ----------------
+            // ---------------- stdout redirection ----------------
             if (line.contains("1>")) {
                 String[] parts = line.split("1>", 2);
                 line = parts[0].trim();
@@ -74,7 +74,7 @@ public class Main {
     }
 
     // =========================================================
-    // FINAL ROBUST TOKENIZER (GU3 SAFE)
+    // FINAL TOKENIZER (GU3 CORRECT)
     // =========================================================
     private static List<String> tokenize(String line) {
         List<String> tokens = new ArrayList<>();
@@ -98,7 +98,7 @@ public class Main {
                 continue;
             }
 
-            // ---------------- backslash inside double quotes ----------------
+            // ---------------- double quote escaping ----------------
             if (inDouble && c == '\\') {
                 if (i + 1 >= line.length()) {
                     // trailing backslash → ignore
@@ -107,13 +107,20 @@ public class Main {
 
                 char next = line.charAt(i + 1);
 
-                if (next == '"' || next == '\\') {
-                    cur.append(next);
-                    i++; // consume escape
-                } else {
-                    cur.append('\\');
-                    cur.append(next);
-                    i++;
+                switch (next) {
+                    case '"':
+                    case '\\':
+                    case '$':
+                    case '`':
+                        cur.append(next);
+                        i++; // consume escaped char
+                        break;
+
+                    default:
+                        cur.append('\\');
+                        cur.append(next);
+                        i++;
+                        break;
                 }
                 continue;
             }
