@@ -1,32 +1,40 @@
-private static List<String> parseCommand(String input) {
-    List<String> tokens = new ArrayList<>();
+import java.util.ArrayList;
+import java.util.List;
 
-    StringBuilder current = new StringBuilder();
-    boolean inSingleQuote = false;
+public class Main {
 
-    for (int i = 0; i < input.length(); i++) {
-        char ch = input.charAt(i);
+    public static void main(String[] args) {
+        System.out.println("Hello");
+    }
 
-        if (ch == '\'') {
-            inSingleQuote = !inSingleQuote;
-            continue;
-        }
+    private static List<String> parseCommand(String input) {
+        List<String> tokens = new ArrayList<>();
 
-        if (Character.isWhitespace(ch) && !inSingleQuote) {
+        StringBuilder current = new StringBuilder();
+        boolean inSingleQuote = false;
 
-            if (current.length() > 0) {
-                tokens.add(current.toString());
-                current.setLength(0);
+        for (int i = 0; i < input.length(); i++) {
+            char ch = input.charAt(i);
+
+            if (ch == '\'') {
+                inSingleQuote = !inSingleQuote;
+                continue;
             }
 
-        } else {
-            current.append(ch);
+            if (Character.isWhitespace(ch) && !inSingleQuote) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(ch);
+            }
         }
-    }
 
-    if (current.length() > 0) {
-        tokens.add(current.toString());
-    }
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
 
-    return tokens;
+        return tokens;
+    }
 }
