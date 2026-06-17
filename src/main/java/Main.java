@@ -59,9 +59,29 @@ public class Main {
             if ("exit".equals(command.get(0))) {
                 break;
             }
+            if ("cd".equals(command.get(0))) {
 
+    String target;
+
+    if (command.size() < 2 || "~".equals(command.get(1))) {
+        target = System.getProperty("user.home");
+    } else {
+        target = command.get(1);
+    }
+
+    File dir = new File(target);
+
+    if (!dir.exists() || !dir.isDirectory()) {
+        System.out.println("cd: " + target + ": No such file or directory");
+    } else {
+        System.setProperty("user.dir", dir.getAbsolutePath());
+    }
+
+    continue;
+}
             try {
                 ProcessBuilder pb = new ProcessBuilder(command);
+pb.directory(new File(System.getProperty("user.dir")));
 
                 if (stdoutFile != null) {
                     File outFile = new File(stdoutFile);
