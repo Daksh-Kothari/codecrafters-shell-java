@@ -67,10 +67,10 @@ public class Main {
                 String target;
 
                 if (command.size() < 2 || "~".equals(command.get(1))) {
-                    target = System.getProperty("user.home");
-                } else {
-                    target = command.get(1);
-                }
+    target = System.getenv("HOME");
+} else {
+    target = command.get(1);
+}
 
                 File dir;
 
