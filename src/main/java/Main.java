@@ -87,20 +87,44 @@ public class Main {
 
                 Process process = pb.start();
 
-                if (stdoutFile == null) {
-                    try (BufferedReader stdout =
-                                 new BufferedReader(
-                                         new InputStreamReader(
-                                                 process.getInputStream()))) {
+Thread stderrThread = null;
 
-                        String line;
-                        while ((line = stdout.readLine()) != null) {
-                            System.out.println(line);
-                        }
-                    }
-                }
+if (stderrFile == null) {
+    stderrThread = new Thread(() -> {
+        try (BufferedReader err =
+                     new BufferedReader(
+                             new InputStreamReader(
+                                     process.getErrorStream()))) {
 
-                process.waitFor();
+            String line;
+            while ((line = err.readLine()) != null) {
+                System.out.println(line);
+            }
+        } catch (IOException ignored) {
+        }
+    });
+
+    stderrThread.start();
+}
+
+if (stdoutFile == null) {
+    try (BufferedReader stdout =
+                 new BufferedReader(
+                         new InputStreamReader(
+                                 process.getInputStream()))) {
+
+        String line;
+        while ((line = stdout.readLine()) != null) {
+            System.out.println(line);
+        }
+    }
+}
+
+process.waitFor();
+
+if (stderrThread != null) {
+    stderrThread.join();
+}
 
             } catch (IOException e) {
 
