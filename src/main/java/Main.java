@@ -1,7 +1,7 @@
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
@@ -9,7 +9,7 @@ public class Main {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
-            // IMPORTANT: prompt must appear
+            // prompt
             System.out.print("$ ");
             System.out.flush();
 
@@ -19,34 +19,67 @@ public class Main {
             line = line.trim();
             if (line.isEmpty()) continue;
 
+            String stdoutFile = null;
+            String stderrFile = null;
+
+            // ---- handle stderr redirection (2>) ----
             if (line.contains("2>")) {
                 String[] parts = line.split("2>", 2);
+                line = parts[0].trim();
 
-                String cmd = parts[0].trim();
-                String file = parts[1].trim();
+                stderrFile = parts[1].trim().split("\\s+")[0];
+            }
 
-                execute(cmd, file);
+            // ---- handle stdout redirection (>) ----
+            if (line.contains(">")) {
+                String[] parts = line.split(">", 2);
+                line = parts[0].trim();
+
+                stdoutFile = parts[1].trim().split("\\s+")[0];
+            }
+
+            // tokenize command
+            List<String> tokens = new ArrayList<>();
+            for (String t : line.split("\\s+")) {
+                if (!t.isEmpty()) tokens.add(t);
+            }
+
+            if (tokens.isEmpty()) continue;
+
+            ProcessBuilder pb = new ProcessBuilder(tokens);
+
+            // stdin from terminal
+            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+            // stdout handling
+            if (stdoutFile != null) {
+                File f = new File(stdoutFile);
+                if (f.getParentFile() != null) {
+                    f.getParentFile().mkdirs();
+                }
+                pb.redirectOutput(f);
             } else {
-                execute(line, null);
+                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            }
+
+            // stderr handling
+            if (stderrFile != null) {
+                File f = new File(stderrFile);
+                if (f.getParentFile() != null) {
+                    f.getParentFile().mkdirs();
+                }
+                pb.redirectError(f);
+            } else {
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            }
+
+            try {
+                Process p = pb.start();
+                p.waitFor();
+            } catch (Exception e) {
+                // ensure shell doesn't crash
+                System.out.println(e.getMessage());
             }
         }
-    }
-
-    private static void execute(String commandLine, String errFile) throws Exception {
-        List<String> tokens = Arrays.asList(commandLine.split(" "));
-
-        ProcessBuilder pb = new ProcessBuilder(tokens);
-        pb.inheritIO(); // stdout + stdin behavior
-
-        if (errFile != null) {
-            File f = new File(errFile);
-            if (f.getParentFile() != null) {
-                f.getParentFile().mkdirs();
-            }
-            pb.redirectError(f);
-        }
-
-        Process p = pb.start();
-        p.waitFor();
     }
 }
