@@ -10,7 +10,6 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
 
         String currentDirectory = System.getProperty("user.dir");
-
         int jobCounter = 1;
 
         while (true) {
@@ -170,7 +169,10 @@ public class Main {
                 ProcessBuilder pb = new ProcessBuilder(command);
                 pb.directory(new File(currentDirectory));
 
-                // stdout redirection (only if needed)
+                // ✅ IMPORTANT FIX FOR BACKGROUND + FIFO OUTPUT
+                pb.inheritIO();
+
+                // stdout redirection (if requested)
                 if (stdoutFile != null) {
                     File outFile = new File(stdoutFile);
                     File parent = outFile.getParentFile();
@@ -183,7 +185,7 @@ public class Main {
                     }
                 }
 
-                // stderr redirection (only if needed)
+                // stderr redirection (if requested)
                 if (stderrFile != null) {
                     File errFile = new File(stderrFile);
                     File parent = errFile.getParentFile();
@@ -198,14 +200,14 @@ public class Main {
 
                 Process process = pb.start();
 
-                // BACKGROUND JOB
+                // background job
                 if (background) {
                     System.out.println("[" + jobCounter + "] " + process.pid());
                     jobCounter++;
                     continue;
                 }
 
-                // FOREGROUND JOB
+                // foreground job
                 process.waitFor();
 
             } catch (IOException e) {
