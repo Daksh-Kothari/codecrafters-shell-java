@@ -22,13 +22,12 @@ public class Main {
 
     private static List<JobInfo> backgroundJobs = new ArrayList<>();
 
-    // job marker tracking
     private static int lastJobId = -1;
     private static int prevJobId = -1;
 
-    private static boolean isBuiltin(String cmd) {
-        return Set.of("exit", "echo", "type", "pwd", "cd", "jobs").contains(cmd);
-    }
+    private static Set<String> builtins = Set.of(
+            "exit", "echo", "type", "pwd", "cd", "jobs"
+    );
 
     private static int getNextJobNumber() {
         int n = 1;
@@ -56,7 +55,7 @@ public class Main {
     }
 
     // =========================
-    // JOBS IMPLEMENTATION
+    // JOBS (REAP + PRINT)
     // =========================
     private static void handleJobs(PrintStream out) {
 
@@ -71,7 +70,6 @@ public class Main {
             }
         }
 
-        // DONE FIRST (required by test)
         for (JobInfo job : done) {
             out.printf("[%d]%c  Done                    %s%n",
                     job.jobNumber,
@@ -79,7 +77,6 @@ public class Main {
                     stripAmp(job.command));
         }
 
-        // RUNNING
         for (JobInfo job : running) {
             out.printf("[%d]%c  Running                 %s%n",
                     job.jobNumber,
@@ -87,14 +84,46 @@ public class Main {
                     job.command);
         }
 
-        // remove finished jobs
         backgroundJobs.removeAll(done);
+    }
+
+    // =========================
+    // TYPE BUILTIN (FIXED AF3)
+    // =========================
+    private static void handleType(List<String> parts) {
+        if (parts.size() < 2) {
+            System.out.println("type: not found");
+            return;
+        }
+
+        String arg = parts.get(1);
+
+        if (builtins.contains(arg)) {
+            System.out.println(arg + " is a shell builtin");
+        } else {
+            File executable = findExecutable(arg);
+            if (executable != null) {
+                System.out.println(arg + " is " + executable.getAbsolutePath());
+            } else {
+                System.out.println(arg + ": not found");
+            }
+        }
+    }
+
+    private static File findExecutable(String command) {
+        String path = System.getenv("PATH");
+        if (path == null) return null;
+
+        for (String dir : path.split(File.pathSeparator)) {
+            File file = new File(dir, command);
+            if (file.exists() && file.canExecute()) return file;
+        }
+        return null;
     }
 
     public static void main(String[] args) throws Exception {
 
         Scanner sc = new Scanner(System.in);
-
         File currentDir = new File(System.getProperty("user.dir")).getAbsoluteFile();
 
         while (true) {
@@ -106,7 +135,6 @@ public class Main {
             if (line == null || line.isEmpty()) continue;
 
             List<String> parts = Arrays.asList(line.split(" "));
-
             boolean background = false;
 
             if (parts.get(parts.size() - 1).equals("&")) {
@@ -119,42 +147,68 @@ public class Main {
             if (command.equals("exit")) break;
 
             // =========================
-            // JOBS
+            // BUILTIN ROUTER (FIXED)
             // =========================
-            if (command.equals("jobs")) {
-                handleJobs(System.out);
+            if (builtins.contains(command)) {
+
+                if (command.equals("jobs")) {
+                    handleJobs(System.out);
+                } else if (command.equals("type")) {
+                    handleType(parts);
+                } else if (command.equals("echo")) {
+                    System.out.println(String.join(" ", parts.subList(1, parts.size())));
+                } else if (command.equals("pwd")) {
+                    System.out.println(currentDir.getAbsolutePath());
+                } else if (command.equals("cd")) {
+                    String arg = parts.size() > 1 ? parts.get(1) : "";
+                    File target = new File(arg);
+
+                    if (!target.isAbsolute()) {
+                        target = new File(currentDir, arg);
+                    }
+
+                    target = target.toPath().normalize().toAbsolutePath().toFile();
+
+                    if (target.exists() && target.isDirectory()) {
+                        currentDir = target;
+                    } else {
+                        System.out.println("cd: " + arg + ": No such file or directory");
+                    }
+                }
+
                 continue;
             }
 
             // =========================
-            // EXECUTION
+            // EXTERNAL COMMAND
             // =========================
+            File executable = findExecutable(command);
+
+            if (executable == null) {
+                System.out.println(command + ": command not found");
+                continue;
+            }
+
             ProcessBuilder pb = new ProcessBuilder(parts);
             pb.directory(currentDir);
             pb.inheritIO();
 
-            try {
-                Process process = pb.start();
+            Process process = pb.start();
 
-                if (background) {
+            if (background) {
 
-                    int jobNo = getNextJobNumber();
-                    String cmdStr = String.join(" ", parts) + " &";
+                int jobNo = getNextJobNumber();
+                String cmdStr = String.join(" ", parts) + " &";
 
-                    backgroundJobs.add(new JobInfo(jobNo, process, cmdStr));
+                backgroundJobs.add(new JobInfo(jobNo, process, cmdStr));
 
-                    // update job history pointers
-                    prevJobId = lastJobId;
-                    lastJobId = jobNo;
+                prevJobId = lastJobId;
+                lastJobId = jobNo;
 
-                    System.out.println("[" + jobNo + "] " + process.pid());
+                System.out.println("[" + jobNo + "] " + process.pid());
 
-                } else {
-                    process.waitFor();
-                }
-
-            } catch (Exception e) {
-                System.out.println(command + ": command not found");
+            } else {
+                process.waitFor();
             }
         }
 
