@@ -22,12 +22,12 @@ public class Main {
 
     private static List<JobInfo> backgroundJobs = new ArrayList<>();
 
-    private static boolean isBuiltin(String command) {
-        return Set.of("exit", "echo", "type", "pwd", "cd", "jobs").contains(command);
-    }
+    // job marker tracking
+    private static int lastJobId = -1;
+    private static int prevJobId = -1;
 
-    private static String stripAmp(String cmd) {
-        return cmd.endsWith(" &") ? cmd.substring(0, cmd.length() - 2) : cmd;
+    private static boolean isBuiltin(String cmd) {
+        return Set.of("exit", "echo", "type", "pwd", "cd", "jobs").contains(cmd);
     }
 
     private static int getNextJobNumber() {
@@ -45,13 +45,24 @@ public class Main {
         }
     }
 
-    // ✅ FIXED JOBS IMPLEMENTATION
+    private static String stripAmp(String cmd) {
+        return cmd.endsWith(" &") ? cmd.substring(0, cmd.length() - 2) : cmd;
+    }
+
+    private static char getMarker(int jobId) {
+        if (jobId == lastJobId) return '+';
+        if (jobId == prevJobId) return '-';
+        return ' ';
+    }
+
+    // =========================
+    // JOBS IMPLEMENTATION
+    // =========================
     private static void handleJobs(PrintStream out) {
 
         List<JobInfo> done = new ArrayList<>();
         List<JobInfo> running = new ArrayList<>();
 
-        // 1. SNAPSHOT CLASSIFICATION
         for (JobInfo job : backgroundJobs) {
             if (job.process.isAlive()) {
                 running.add(job);
@@ -60,21 +71,23 @@ public class Main {
             }
         }
 
-        // 2. PRINT DONE FIRST (deterministic output)
+        // DONE FIRST (required by test)
         for (JobInfo job : done) {
-            out.printf("[%d]+  Done                    %s%n",
+            out.printf("[%d]%c  Done                    %s%n",
                     job.jobNumber,
+                    getMarker(job.jobNumber),
                     stripAmp(job.command));
         }
 
-        // 3. PRINT RUNNING
+        // RUNNING
         for (JobInfo job : running) {
-            out.printf("[%d]+  Running                 %s%n",
+            out.printf("[%d]%c  Running                 %s%n",
                     job.jobNumber,
+                    getMarker(job.jobNumber),
                     job.command);
         }
 
-        // 4. REMOVE DONE JOBS AFTER SNAPSHOT
+        // remove finished jobs
         backgroundJobs.removeAll(done);
     }
 
@@ -95,6 +108,7 @@ public class Main {
             List<String> parts = Arrays.asList(line.split(" "));
 
             boolean background = false;
+
             if (parts.get(parts.size() - 1).equals("&")) {
                 background = true;
                 parts = parts.subList(0, parts.size() - 1);
@@ -105,7 +119,7 @@ public class Main {
             if (command.equals("exit")) break;
 
             // =========================
-            // JOBS COMMAND (FIXED)
+            // JOBS
             // =========================
             if (command.equals("jobs")) {
                 handleJobs(System.out);
@@ -123,12 +137,18 @@ public class Main {
                 Process process = pb.start();
 
                 if (background) {
+
                     int jobNo = getNextJobNumber();
                     String cmdStr = String.join(" ", parts) + " &";
 
                     backgroundJobs.add(new JobInfo(jobNo, process, cmdStr));
 
+                    // update job history pointers
+                    prevJobId = lastJobId;
+                    lastJobId = jobNo;
+
                     System.out.println("[" + jobNo + "] " + process.pid());
+
                 } else {
                     process.waitFor();
                 }
